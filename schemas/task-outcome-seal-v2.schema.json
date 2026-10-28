@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/task-outcome-seal-v2.schema.json",
+  "title": "Task outcome report and immutable seal v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "stage_id", "sealed_at", "outcome_contract", "slot_plan_sha256", "records_sha256", "report"],
+  "properties": {
+    "schema_version": {"const": "task-outcome-seal-2.0"},
+    "stage_id": {"type": "string", "minLength": 1},
+    "sealed_at": {"type": "string", "format": "date-time"},
+    "outcome_contract": {"$ref": "#/$defs/contractIdentity"},
+    "slot_plan_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "records_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "report": {"$ref": "#/$defs/report"}
+  },
+  "$defs": {
+    "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "artifactIdentity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {"path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+    },
+    "contractIdentity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["contract_id", "primary_policy", "timeout_policy", "combined_cause_precedence", "feedback_policy", "slot_plan_sha256", "artifacts", "identity_sha256"],
+      "properties": {
+        "contract_id": {"const": "task-outcome-contract-v2"},
+        "primary_policy": {"const": "primary-task-outcomes-v2"},
+        "timeout_policy": {"const": "task-budget-outcomes-v1"},
+        "combined_cause_precedence": {"const": "combined-cause-precedence-v1"},
+        "feedback_policy": {"const": "hidden-verifier-isolation-v1"},
+        "slot_plan_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "artifacts": {"type": "array", "minItems": 7, "maxItems": 7, "uniqueItems": true, "items": {"$ref": "#/$defs/artifactIdentity"}},
+        "identity_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "report": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "scheduled_slots", "primary", "verifier_results", "terminal_reasons", "delivery_statuses", "dispositions"],
+      "properties": {
+        "schema_version": {"const": "task-outcome-report-2.0"},
+        "scheduled_slots": {"type": "integer", "minimum": 0},
+        "primary": {
+          "type": "object", "additionalProperties": false,
+          "required": ["statuses", "denominators", "scored_slots", "score_sum"],
+          "properties": {
+            "statuses": {"$ref": "#/$defs/counts"},
+            "denominators": {"$ref": "#/$defs/counts"},
+            "scored_slots": {"type": "integer", "minimum": 0},
+            "score_sum": {"type": "integer", "minimum": 0}
+          }
+        },
+        "verifier_results": {"$ref": "#/$defs/counts"},
+        "terminal_reasons": {"$ref": "#/$defs/counts"},
+        "delivery_statuses": {"$ref": "#/$defs/counts"},
+        "dispositions": {
+          "type": "object", "additionalProperties": false,
+          "required": ["automated", "human"],
+          "properties": {"automated": {"$ref": "#/$defs/counts"}, "human": {"$ref": "#/$defs/counts"}}
+        }
+      }
+    }
+  }
+}

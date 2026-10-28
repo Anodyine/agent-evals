@@ -1,0 +1,33 @@
+{
+  "version": "0.144.0-muse.2",
+  "source_revision": "767822446c7a594caa19609ca435281a9ec67e0d",
+  "patch_sha256": "5f6aa084bfa3c9643f3cde2c591a3d85be11ad03dc6135dc2b58f65e7d117600",
+  "build_command": [
+    "cargo",
+    "build",
+    "--locked",
+    "--release",
+    "-p",
+    "codex-cli",
+    "--bin",
+    "codex",
+    "-j",
+    "4"
+  ],
+  "strip_command": [
+    "strip",
+    "--strip-unneeded",
+    "/package/bin/codex"
+  ],
+  "builder_image": "rust@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1",
+  "verified_sandbox_image": "python@sha256:519591d6871b7bc437060736b9f7456b8731f1499a57e22e6c285135ae657bf7",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "files": {
+    "bin/codex": "b60d391162ed7a6dd50439fda5f8087caef4b4735777caa8eeedc3199079387a",
+    "bin/codex-code-mode-host": "7702bb0c15c2a9d72a4403bcebf73c41a7429efafe2527d7ba1eccd65b9e8d9c",
+    "codex-package.json": "b1fc8e01c544c41fcba0212a86b8ec7062321b2e4b6746f6658974aa7c3837e1",
+    "codex-path/rg": "ebeaf56f8a25e102e9419933423738b3a2a613a444fd749d695e15eba53f71f2",
+    "codex-resources/bwrap": "77360cb751ccedc5971391444ac86a8a33c15b04d6b4a6fe45f5d25496e62c4c",
+    "codex-resources/zsh/bin/zsh": "67faaaa89242c4a332e16e508a1977cffc24bf7fca31d4411cdfd101f3831ef3"
+  }
+}

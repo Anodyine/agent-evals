@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/trial-result-v2.schema.json",
+  "title": "Prospective normalized experiment result v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "terminal", "terminal_evidence", "result_id", "trial_id", "slot_id", "arm_id", "manifest_digest", "task", "attempt", "outcome_dimensions", "usage", "timing", "provenance", "interpretation"],
+  "properties": {
+    "schema_version": {"const": "trial-result-2.0"},
+    "terminal": {"const": true},
+    "terminal_evidence": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "result_id": {"type": "string", "format": "uuid"},
+    "trial_id": {"type": "string", "format": "uuid"},
+    "slot_id": {"type": "string", "format": "uuid"},
+    "arm_id": {"type": "string", "minLength": 1},
+    "manifest_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "task": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/properties/task"},
+    "attempt": {"type": "integer", "minimum": 1},
+    "outcome_dimensions": {"$ref": "https://agent-harness-evals.local/schemas/task-outcome-v2.schema.json"},
+    "usage": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/$defs/usage"},
+    "timing": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/$defs/timing"},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "interpretation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["mode", "source_schema_version", "source_result_id", "source_outcome_status", "source_identity_sha256", "source_result_artifact", "source_manifest_artifact", "policy_adoption_disclosure", "artifacts"],
+      "properties": {
+        "mode": {"enum": ["prospective", "offline_reinterpretation"]},
+        "source_schema_version": {"type": ["string", "null"]},
+        "source_result_id": {"type": ["string", "null"], "format": "uuid"},
+        "source_outcome_status": {"type": ["string", "null"]},
+        "source_identity_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "source_result_artifact": {"type": ["string", "null"], "minLength": 1},
+        "source_manifest_artifact": {"type": ["string", "null"], "minLength": 1},
+        "policy_adoption_disclosure": {"type": ["string", "null"]},
+        "artifacts": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/artifact"}}
+      },
+      "allOf": [
+        {"if": {"properties": {"mode": {"const": "prospective"}}}, "then": {"properties": {"source_schema_version": {"type": "null"}, "source_result_id": {"type": "null"}, "source_outcome_status": {"type": "null"}, "source_identity_sha256": {"type": "null"}, "source_result_artifact": {"type": "null"}, "source_manifest_artifact": {"type": "null"}, "policy_adoption_disclosure": {"type": "null"}, "artifacts": {"maxItems": 0}}}},
+        {"if": {"properties": {"mode": {"const": "offline_reinterpretation"}}}, "then": {"properties": {"source_schema_version": {"type": "string", "minLength": 1}, "source_result_id": {"type": "string", "format": "uuid"}, "source_outcome_status": {"type": "string", "minLength": 1}, "source_identity_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "source_result_artifact": {"type": "string", "minLength": 1}, "source_manifest_artifact": {"type": "string", "minLength": 1}, "policy_adoption_disclosure": {"const": "task-budget-outcomes-v1-adopted-after-opencode-glm-pylint-timeout-observation"}}}}
+      ]
+    }
+  },
+  "$defs": {
+    "artifact": {"type": "object", "additionalProperties": false, "required": ["kind", "path", "sha256"], "properties": {"kind": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}},
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["harness", "requested_model", "resolved_model", "provider", "endpoint_host", "protocol", "requested_reasoning", "resolved_reasoning", "artifacts"],
+      "properties": {
+        "harness": {"type": "object", "additionalProperties": false, "required": ["name", "version"], "properties": {"name": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}}},
+        "requested_model": {"type": "string", "minLength": 1},
+        "resolved_model": {"type": ["string", "null"], "minLength": 1},
+        "provider": {"type": "string", "minLength": 1},
+        "endpoint_host": {"type": "string", "minLength": 1},
+        "protocol": {"type": "string", "minLength": 1},
+        "requested_reasoning": {"type": "string", "minLength": 1},
+        "resolved_reasoning": {"type": ["string", "null"], "minLength": 1},
+        "artifacts": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/artifact"}},
+        "repository_sanitization": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/$defs/provenance/properties/repository_sanitization"}
+      }
+    }
+  }
+}

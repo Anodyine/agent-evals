@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/task-outcome-v2.schema.json",
+  "title": "Orthogonal task outcome dimensions v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "policies", "verifier_result", "termination", "delivery", "timeout_eligibility", "primary_task_outcome", "dispositions", "evaluator_integrity"],
+  "properties": {
+    "schema_version": {"const": "task-outcome-dimensions-2.0"},
+    "policies": {
+      "type": "object", "additionalProperties": false,
+      "required": ["primary", "timeout", "combined_cause_precedence", "verifier_feedback"],
+      "properties": {
+        "primary": {"const": "primary-task-outcomes-v2"},
+        "timeout": {"const": "task-budget-outcomes-v1"},
+        "combined_cause_precedence": {"const": "combined-cause-precedence-v1"},
+        "verifier_feedback": {"const": "hidden-verifier-isolation-v1"}
+      }
+    },
+    "verifier_result": {"$ref": "#/$defs/verifierResult"},
+    "termination": {"$ref": "#/$defs/termination"},
+    "delivery": {"$ref": "#/$defs/delivery"},
+    "timeout_eligibility": {"$ref": "#/$defs/timeoutEligibility"},
+    "primary_task_outcome": {"$ref": "#/$defs/primaryTaskOutcome"},
+    "dispositions": {"$ref": "#/$defs/dispositions"},
+    "evaluator_integrity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["automatic_work_quiescent_before_verification", "hidden_feedback_returned_to_agent", "hidden_feedback_used_for_retry_or_selection", "evidence"],
+      "properties": {
+        "automatic_work_quiescent_before_verification": {"const": true},
+        "hidden_feedback_returned_to_agent": {"const": false},
+        "hidden_feedback_used_for_retry_or_selection": {"const": false},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    }
+  },
+  "$defs": {
+    "evidence": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "optionalEvidence": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "verifierResult": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "status", "score", "report_artifact", "unavailable_reason", "evidence"],
+      "properties": {
+        "schema_version": {"const": "verifier-result-v1"},
+        "status": {"enum": ["passed", "failed", "unavailable"]},
+        "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 1},
+        "report_artifact": {"type": ["string", "null"], "minLength": 1},
+        "unavailable_reason": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$"},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "passed"}}}, "then": {"properties": {"score": {"const": 1}, "report_artifact": {"type": "string", "minLength": 1}, "unavailable_reason": {"type": "null"}}}},
+        {"if": {"properties": {"status": {"const": "failed"}}}, "then": {"properties": {"score": {"const": 0}, "report_artifact": {"type": "string", "minLength": 1}, "unavailable_reason": {"type": "null"}}}},
+        {"if": {"properties": {"status": {"const": "unavailable"}}}, "then": {"properties": {"score": {"type": "null"}, "unavailable_reason": {"type": "string", "minLength": 1}}}}
+      ]
+    },
+    "termination": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "reason", "evidence"],
+      "properties": {
+        "schema_version": {"const": "task-termination-v1"},
+        "reason": {"enum": ["completed", "deadline_timeout", "manual_cancellation", "startup_stall", "agent_failure", "authentication_failure", "setup_failure", "provider_failure", "infrastructure_failure", "unknown"]},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      }
+    },
+    "delivery": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "status", "candidate_artifact", "unavailable_reason", "evidence"],
+      "properties": {
+        "schema_version": {"const": "task-delivery-v1"},
+        "status": {"enum": ["within_budget", "after_budget", "unavailable"]},
+        "candidate_artifact": {"type": ["string", "null"], "minLength": 1},
+        "unavailable_reason": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$"},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "unavailable"}}}, "then": {"properties": {"unavailable_reason": {"type": "string", "minLength": 1}}}},
+        {"if": {"properties": {"status": {"enum": ["within_budget", "after_budget"]}}}, "then": {"properties": {"candidate_artifact": {"type": "string", "minLength": 1}, "unavailable_reason": {"type": "null"}}}}
+      ]
+    },
+    "timeoutEligibility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["authenticated", "admitted", "workspace_ready", "agent_activity_observed", "explicit_deadline_event", "deadline_matches_frozen_limit", "eligible", "evidence"],
+      "properties": {
+        "authenticated": {"type": "boolean"},
+        "admitted": {"type": "boolean"},
+        "workspace_ready": {"type": "boolean"},
+        "agent_activity_observed": {"type": "boolean"},
+        "explicit_deadline_event": {"type": "boolean"},
+        "deadline_matches_frozen_limit": {"type": "boolean"},
+        "eligible": {"type": "boolean"},
+        "evidence": {"$ref": "#/$defs/evidence"}
+      },
+      "allOf": [
+        {"if": {"properties": {"eligible": {"const": true}}}, "then": {"properties": {"authenticated": {"const": true}, "admitted": {"const": true}, "workspace_ready": {"const": true}, "agent_activity_observed": {"const": true}, "explicit_deadline_event": {"const": true}, "deadline_matches_frozen_limit": {"const": true}}}},
+        {"if": {"properties": {"authenticated": {"const": true}, "admitted": {"const": true}, "workspace_ready": {"const": true}, "agent_activity_observed": {"const": true}, "explicit_deadline_event": {"const": true}, "deadline_matches_frozen_limit": {"const": true}}, "required": ["authenticated", "admitted", "workspace_ready", "agent_activity_observed", "explicit_deadline_event", "deadline_matches_frozen_limit"]}, "then": {"properties": {"eligible": {"const": true}}}}
+      ]
+    },
+    "primaryTaskOutcome": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "status", "score", "denominator", "reason"],
+      "properties": {
+        "schema_version": {"const": "primary-task-outcomes-v2"},
+        "status": {"enum": ["passed", "failed", "unknown"]},
+        "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 1},
+        "denominator": {"enum": ["capability", "infrastructure_missing"]},
+        "reason": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "passed"}}}, "then": {"properties": {"score": {"const": 1}, "denominator": {"const": "capability"}}}},
+        {"if": {"properties": {"status": {"const": "failed"}}}, "then": {"properties": {"score": {"const": 0}, "denominator": {"const": "capability"}}}},
+        {"if": {"properties": {"status": {"const": "unknown"}}}, "then": {"properties": {"score": {"type": "null"}, "denominator": {"const": "infrastructure_missing"}}}}
+      ]
+    },
+    "disposition": {
+      "type": "object", "additionalProperties": false,
+      "required": ["applicable", "status", "evidence"],
+      "properties": {
+        "applicable": {"type": "boolean"},
+        "status": {"type": "string"},
+        "evidence": {"$ref": "#/$defs/optionalEvidence"}
+      },
+      "allOf": [
+        {"if": {"properties": {"status": {"const": "not_applicable"}}}, "then": {"properties": {"applicable": {"const": false}}}, "else": {"properties": {"applicable": {"const": true}, "evidence": {"minItems": 1}}}}
+      ]
+    },
+    "dispositions": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "automated", "human"],
+      "properties": {
+        "schema_version": {"const": "task-dispositions-v1"},
+        "automated": {"$ref": "#/$defs/disposition", "properties": {"status": {"enum": ["accepted", "rejected", "exhausted", "unavailable", "not_applicable"]}}},
+        "human": {"$ref": "#/$defs/disposition", "properties": {"status": {"enum": ["approved", "rejected", "abstained", "unavailable", "not_applicable"]}}}
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+[project]
+name = "agent-harness-evals-public-edition"
+version = "0.1.0"
+description = "Curated provider-free source edition of an agent evaluation harness"
+requires-python = ">=3.12"
+dependencies = ["inspect-ai==0.3.261", "jsonschema==4.26.0"]
+
+[dependency-groups]
+dev = ["pytest==9.1.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false

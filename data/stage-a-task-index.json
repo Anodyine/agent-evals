@@ -1,0 +1,156 @@
+{
+  "kind": "references-only-task-index",
+  "source_corpus": "swe-bench-live-multilang-stage-a-v3",
+  "tasks": [
+    {
+      "repository": "xroche/httrack",
+      "repository_license": "GPL-3.0",
+      "source_revision": "8f383f4caff72f79c3c75fdc40c8d93df5fc181b",
+      "task_id": "xroche__httrack-893"
+    },
+    {
+      "repository": "AOMediaCodec/libavif",
+      "repository_license": "BSD-2-Clause",
+      "source_revision": "970e58afc8630e110f23919e6f32ff216b675eb6",
+      "task_id": "AOMediaCodec__libavif-3300"
+    },
+    {
+      "repository": "libarchive/libarchive",
+      "repository_license": "BSD-2-Clause",
+      "source_revision": "6411fc850084563026f5ef35a871e08ae7097497",
+      "task_id": "libarchive__libarchive-2968"
+    },
+    {
+      "repository": "stephenberry/glaze",
+      "repository_license": "MIT",
+      "source_revision": "3bfd53e70db09247f3726a65abd7c7c2414a1601",
+      "task_id": "stephenberry__glaze-2731"
+    },
+    {
+      "repository": "duckdb/ducklake",
+      "repository_license": "MIT",
+      "source_revision": "eb7b95df82fc3ba0ace777e34ef1c81280477042",
+      "task_id": "duckdb__ducklake-1340"
+    },
+    {
+      "repository": "BYVoid/OpenCC",
+      "repository_license": "Apache-2.0",
+      "source_revision": "56d028aa324c407a51b74da7891450e408432569",
+      "task_id": "BYVoid__OpenCC-1405"
+    },
+    {
+      "repository": "ml-explore/mlx",
+      "repository_license": "MIT",
+      "source_revision": "8f0e8b14e0fc028df8618684583af9bef44647b8",
+      "task_id": "ml-explore__mlx-3635"
+    },
+    {
+      "repository": "github/gh-aw",
+      "repository_license": "MIT",
+      "source_revision": "5285e620ea8613b56ed99803643062193bfbdafd",
+      "task_id": "github__gh-aw-27242"
+    },
+    {
+      "repository": "danielmiessler/Fabric",
+      "repository_license": "MIT",
+      "source_revision": "99dcff0f365ad8fe0a7e14fe10e232ef6f3f90ad",
+      "task_id": "danielmiessler__Fabric-2098"
+    },
+    {
+      "repository": "kubernetes/kube-state-metrics",
+      "repository_license": "Apache-2.0",
+      "source_revision": "63f7470c180b5fe34e0aeb1b25bc4462c3f6c5aa",
+      "task_id": "kubernetes__kube-state-metrics-2926"
+    },
+    {
+      "repository": "moonD4rk/HackBrowserData",
+      "repository_license": "MIT",
+      "source_revision": "370c5882c4008fd03479b7abc7816c7d88f53a2a",
+      "task_id": "moonD4rk__HackBrowserData-571"
+    },
+    {
+      "repository": "notionnext-org/NotionNext",
+      "repository_license": "MIT",
+      "source_revision": "383f8a1beed96f0cf9ba58c83fb752c64d9ec0d9",
+      "task_id": "notionnext-org__NotionNext-4338"
+    },
+    {
+      "repository": "playcanvas/engine",
+      "repository_license": "MIT",
+      "source_revision": "5159377046e04d99da4edf3435a42ab636e31ac8",
+      "task_id": "playcanvas__engine-9066"
+    },
+    {
+      "repository": "reactjs/react-rails",
+      "repository_license": "Apache-2.0",
+      "source_revision": "5e951a563cf85370b77da65e56aa446f0dc55855",
+      "task_id": "reactjs__react-rails-1418"
+    },
+    {
+      "repository": "yvgude/lean-ctx",
+      "repository_license": "Apache-2.0",
+      "source_revision": "6cfd456dbbe00020fc8c6855ac434166b17674d8",
+      "task_id": "yvgude__lean-ctx-1180"
+    },
+    {
+      "repository": "pola-rs/polars",
+      "repository_license": "MIT",
+      "source_revision": "1a384cf99d62a852e1e6c28644d635c77ab26701",
+      "task_id": "pola-rs__polars-28484"
+    },
+    {
+      "repository": "gfx-rs/wgpu",
+      "repository_license": "Apache-2.0",
+      "source_revision": "41bb9cbd25fca25b398c0ccb203164fe1ff8c0b8",
+      "task_id": "gfx-rs__wgpu-9367"
+    },
+    {
+      "repository": "mnfst/manifest",
+      "repository_license": "MIT",
+      "source_revision": "978517df32a3309e0a328be41557bd77bd81afd1",
+      "task_id": "mnfst__manifest-1635"
+    },
+    {
+      "repository": "mui/mui-x",
+      "repository_license": "MIT",
+      "source_revision": "697b3e14c79658b5d6abf11e57d9f6e18a180577",
+      "task_id": "mui__mui-x-22062"
+    },
+    {
+      "repository": "kepano/defuddle",
+      "repository_license": "MIT",
+      "source_revision": "c1c43d6c78c69ae7c1efd77e0bade99c0aca5b26",
+      "task_id": "kepano__defuddle-243"
+    },
+    {
+      "repository": "surveyjs/survey-library",
+      "repository_license": "MIT",
+      "source_revision": "6208b09d1d5c03d0d716a856c6b870bf3bf81f4b",
+      "task_id": "surveyjs__survey-library-11137"
+    },
+    {
+      "repository": "riok/mapperly",
+      "repository_license": "Apache-2.0",
+      "source_revision": "2d893f6ba3829c4374e8c12fd9ef46d1beb03a87",
+      "task_id": "riok__mapperly-2355"
+    },
+    {
+      "repository": "naudio/NAudio",
+      "repository_license": "MIT",
+      "source_revision": "8c8994b7b6110b777ba7a0d5401322329d2e0c84",
+      "task_id": "naudio__NAudio-1372"
+    },
+    {
+      "repository": "MudBlazor/MudBlazor",
+      "repository_license": "MIT",
+      "source_revision": "688a479a6ca3793961153f9531b9c6b13faed6bf",
+      "task_id": "MudBlazor__MudBlazor-13109"
+    },
+    {
+      "repository": "spectreconsole/spectre.console",
+      "repository_license": "MIT",
+      "source_revision": "41690ed50951d7ec7dc2174b462d739add5a50cd",
+      "task_id": "spectreconsole__spectre.console-2082"
+    }
+  ]
+}

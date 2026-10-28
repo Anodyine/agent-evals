@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/task-outcome-slot-plan-v1.schema.json",
+  "title": "Prospectively frozen task outcome slot plan v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "stage_id", "slots"],
+  "properties": {
+    "schema_version": {"const": "task-outcome-slot-plan-1.0"},
+    "stage_id": {"type": "string", "minLength": 1},
+    "slots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["slot_id", "arm_id", "manifest_digest", "task", "max_attempts"],
+        "properties": {
+          "slot_id": {"type": "string", "format": "uuid"},
+          "arm_id": {"type": "string", "minLength": 1},
+          "manifest_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+          "task": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/properties/task"},
+          "max_attempts": {"type": "integer", "minimum": 1}
+        }
+      }
+    }
+  }
+}

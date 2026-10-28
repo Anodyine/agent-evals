@@ -1,0 +1,146 @@
+[
+  {
+    "id": "pass-on-time",
+    "inputs": {
+      "verifier_status": "passed",
+      "terminal_reason": "completed",
+      "delivery_status": "within_budget",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"],
+      "report_artifact": "verifier/pass.json",
+      "candidate_artifact": "candidates/pass.patch"
+    },
+    "expected": {"verifier": "passed", "termination": "completed", "delivery": "within_budget", "primary_status": "passed", "primary_score": 1, "denominator": "capability", "primary_reason": "verifier_passed"}
+  },
+  {
+    "id": "fail-on-time",
+    "inputs": {
+      "verifier_status": "failed",
+      "terminal_reason": "completed",
+      "delivery_status": "within_budget",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"],
+      "report_artifact": "verifier/fail.json",
+      "candidate_artifact": "candidates/fail.patch"
+    },
+    "expected": {"verifier": "failed", "termination": "completed", "delivery": "within_budget", "primary_status": "failed", "primary_score": 0, "denominator": "capability", "primary_reason": "verifier_failed"}
+  },
+  {
+    "id": "pass-eligible-timeout",
+    "inputs": {
+      "verifier_status": "passed",
+      "terminal_reason": "deadline_timeout",
+      "delivery_status": "after_budget",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": true, "deadline_matches_frozen_limit": true},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"],
+      "report_artifact": "verifier/post-timeout-pass.json",
+      "candidate_artifact": "candidates/retained-timeout.patch"
+    },
+    "expected": {"verifier": "passed", "termination": "deadline_timeout", "delivery": "after_budget", "primary_status": "failed", "primary_score": 0, "denominator": "capability", "primary_reason": "eligible_deadline_timeout"}
+  },
+  {
+    "id": "unavailable-verifier",
+    "inputs": {
+      "verifier_status": "unavailable",
+      "verifier_unavailable_reason": "scorer_execution_failed",
+      "terminal_reason": "completed",
+      "delivery_status": "within_budget",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"],
+      "candidate_artifact": "candidates/unscored.patch"
+    },
+    "expected": {"verifier": "unavailable", "termination": "completed", "delivery": "within_budget", "primary_status": "unknown", "primary_score": null, "denominator": "infrastructure_missing", "primary_reason": "scorer_execution_failed"}
+  },
+  {
+    "id": "manual-cancellation",
+    "inputs": {
+      "verifier_status": "unavailable",
+      "verifier_unavailable_reason": "automatic_work_cancelled",
+      "terminal_reason": "manual_cancellation",
+      "delivery_status": "unavailable",
+      "delivery_unavailable_reason": "manual_cancellation",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"]
+    },
+    "expected": {"verifier": "unavailable", "termination": "manual_cancellation", "delivery": "unavailable", "primary_status": "unknown", "primary_score": null, "denominator": "infrastructure_missing", "primary_reason": "manual_cancellation"}
+  },
+  {
+    "id": "startup-stall",
+    "inputs": {
+      "verifier_status": "unavailable",
+      "verifier_unavailable_reason": "candidate_not_produced",
+      "terminal_reason": "startup_stall",
+      "delivery_status": "unavailable",
+      "delivery_unavailable_reason": "task_not_started",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": false, "explicit_deadline_event": true, "deadline_matches_frozen_limit": true},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"]
+    },
+    "expected": {"verifier": "unavailable", "termination": "startup_stall", "delivery": "unavailable", "primary_status": "unknown", "primary_score": null, "denominator": "infrastructure_missing", "primary_reason": "startup_stall"}
+  },
+  {
+    "id": "unavailable-final-export",
+    "inputs": {
+      "verifier_status": "unavailable",
+      "verifier_unavailable_reason": "candidate_not_available",
+      "terminal_reason": "completed",
+      "delivery_status": "unavailable",
+      "delivery_unavailable_reason": "final_export_unavailable",
+      "eligibility": {"authenticated": true, "admitted": true, "workspace_ready": true, "agent_activity_observed": true, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"]
+    },
+    "expected": {"verifier": "unavailable", "termination": "completed", "delivery": "unavailable", "primary_status": "unknown", "primary_score": null, "denominator": "infrastructure_missing", "primary_reason": "final_export_unavailable"}
+  },
+  {
+    "id": "combined-auth-delivery-scorer-failures",
+    "inputs": {
+      "verifier_status": "unavailable",
+      "verifier_unavailable_reason": "scorer_execution_failed",
+      "terminal_reason": "authentication_failure",
+      "delivery_status": "unavailable",
+      "delivery_unavailable_reason": "candidate_not_produced",
+      "eligibility": {"authenticated": false, "admitted": false, "workspace_ready": true, "agent_activity_observed": false, "explicit_deadline_event": false, "deadline_matches_frozen_limit": false},
+      "verifier_evidence": ["evidence/verifier.json"],
+      "termination_evidence": ["evidence/termination.json"],
+      "delivery_evidence": ["evidence/delivery.json"],
+      "eligibility_evidence": ["evidence/eligibility.json"],
+      "evaluator_integrity": {"automatic_work_quiescent_before_verification": true, "hidden_feedback_returned_to_agent": false, "hidden_feedback_used_for_retry_or_selection": false},
+      "evaluator_integrity_evidence": ["evidence/evaluator-integrity.json"]
+    },
+    "expected": {"verifier": "unavailable", "termination": "authentication_failure", "delivery": "unavailable", "primary_status": "unknown", "primary_score": null, "denominator": "infrastructure_missing", "primary_reason": "authentication_failure"}
+  }
+]

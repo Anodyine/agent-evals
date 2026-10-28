@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/trial-result.schema.json",
+  "title": "Normalized experiment result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result_id", "arm_id", "manifest_digest", "outcome", "timing", "provenance"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "result_id": {"type": "string", "format": "uuid"},
+    "trial_id": {"type": "string", "format": "uuid"},
+    "arm_id": {"enum": ["codex-gpt-5.6-sol", "codex-glm-5.3", "opencode-gpt-5.6-sol", "opencode-glm-5.3", "codex-muse-spark-1.3-contributor", "opencode-muse-spark-1.3-contributor"]},
+    "manifest_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "task": {"type": "object", "additionalProperties": false, "required": ["id", "revision"], "properties": {"id": {"type": "string", "minLength": 1}, "revision": {"type": "string", "minLength": 1}}},
+    "attempt": {"type": "integer", "minimum": 1},
+    "outcome": {"oneOf": [{"$ref": "#/$defs/unsupported"}, {"$ref": "#/$defs/indeterminate"}, {"$ref": "#/$defs/infrastructureFailed"}, {"$ref": "#/$defs/verifierFailed"}, {"$ref": "#/$defs/successful"}, {"$ref": "#/$defs/budgetExhausted"}]},
+    "usage": {"$ref": "#/$defs/usage"},
+    "timing": {"$ref": "#/$defs/timing"},
+    "provenance": {"$ref": "#/$defs/provenance"}
+  },
+  "allOf": [
+    {"if": {"properties": {"outcome": {"properties": {"status": {"const": "budget_exhausted"}}}}}, "then": {"required": ["trial_id", "task", "attempt", "usage"]}},
+    {"if": {"properties": {"arm_id": {"const": "codex-muse-spark-1.3-contributor"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "codex"}}}, "requested_model": {"const": "muse-spark-1.3-contributor"}, "resolved_model": {"enum": ["muse-spark-1.3-contributor", null]}, "provider": {"const": "meta"}, "endpoint_host": {"const": "api.meta.ai"}}}}}},
+    {"if": {"properties": {"arm_id": {"const": "codex-gpt-5.6-sol"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "codex"}}}, "requested_model": {"const": "gpt-5.6-sol"}, "resolved_model": {"enum": ["gpt-5.6-sol", null]}, "provider": {"const": "openai"}, "endpoint_host": {"enum": ["api.openai.com", "chatgpt.com"]}}}}}},
+    {"if": {"properties": {"arm_id": {"const": "codex-glm-5.3"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "codex"}}}, "requested_model": {"const": "glm-5.3"}, "resolved_model": {"enum": ["glm-5.3", null]}, "provider": {"const": "z-ai"}, "endpoint_host": {"const": "api.z.ai"}}}}}},
+    {"if": {"properties": {"arm_id": {"const": "opencode-gpt-5.6-sol"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "opencode"}}}, "requested_model": {"const": "gpt-5.6-sol"}, "resolved_model": {"enum": ["gpt-5.6-sol", null]}, "provider": {"const": "openai"}, "endpoint_host": {"enum": ["api.openai.com", "chatgpt.com"]}}}}}},
+    {"if": {"properties": {"arm_id": {"const": "opencode-glm-5.3"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "opencode"}}}, "requested_model": {"const": "glm-5.3"}, "resolved_model": {"enum": ["glm-5.3", null]}, "provider": {"const": "z-ai"}, "endpoint_host": {"const": "api.z.ai"}}}}}},
+    {"if": {"properties": {"arm_id": {"const": "opencode-muse-spark-1.3-contributor"}}}, "then": {"properties": {"provenance": {"properties": {"harness": {"properties": {"name": {"const": "opencode"}}}, "requested_model": {"const": "muse-spark-1.3-contributor"}, "resolved_model": {"enum": ["muse-spark-1.3-contributor", null]}, "provider": {"const": "meta"}, "endpoint_host": {"const": "api.meta.ai"}}}}}},
+    {"if": {"properties": {"outcome": {"properties": {"status": {"enum": ["unsupported", "indeterminate"]}}}}}, "then": {"properties": {"trial_id": false, "task": false, "attempt": false, "usage": false}}},
+    {"if": {"properties": {"outcome": {"properties": {"status": {"const": "infrastructure_failed"}, "stage": {"const": "admission"}}}}}, "then": {"properties": {"trial_id": false, "task": false, "attempt": false, "usage": false}}},
+    {"if": {"properties": {"outcome": {"properties": {"status": {"const": "infrastructure_failed"}, "stage": {"enum": ["provisioning", "execution", "artifact_capture", "verification"]}}}}}, "then": {"required": ["trial_id", "task", "attempt", "usage"]}},
+    {"if": {"properties": {"outcome": {"properties": {"status": {"enum": ["verifier_failed", "successful"]}}}}}, "then": {"required": ["trial_id", "task", "attempt", "usage"], "properties": {"provenance": {"properties": {"resolved_model": {"type": "string"}, "resolved_reasoning": {"const": "high"}}}}}}
+  ],
+  "$defs": {
+    "budgetExhausted": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "score", "reason", "policy", "report_artifact"],
+      "properties": {"status": {"const": "budget_exhausted"}, "score": {"const": 0}, "reason": {"const": "task_timeout"}, "policy": {"const": "task-budget-outcomes-v1"}, "report_artifact": {"type": "string", "minLength": 1}}
+    },
+    "error": {
+      "type": "object", "additionalProperties": false, "required": ["code", "message", "evidence"],
+      "properties": {"code": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}, "message": {"type": "string", "minLength": 1}, "evidence": {"type": "array", "items": {"type": "string", "minLength": 1}}}
+    },
+    "verifier": {
+      "type": "object", "additionalProperties": false, "required": ["passed", "score", "report_artifact"],
+      "properties": {"passed": {"type": "boolean"}, "score": {"type": "number", "minimum": 0, "maximum": 1}, "report_artifact": {"type": "string", "minLength": 1}}
+    },
+    "unsupported": {
+      "type": "object", "additionalProperties": false, "required": ["status", "stage", "error"],
+      "properties": {"status": {"const": "unsupported"}, "stage": {"const": "admission"}, "error": {"$ref": "#/$defs/error"}}
+    },
+    "indeterminate": {
+      "type": "object", "additionalProperties": false, "required": ["status", "stage", "error"],
+      "properties": {"status": {"const": "indeterminate"}, "stage": {"const": "admission"}, "error": {"$ref": "#/$defs/error"}}
+    },
+    "infrastructureFailed": {
+      "type": "object", "additionalProperties": false, "required": ["status", "stage", "retryable", "error"],
+      "properties": {"status": {"const": "infrastructure_failed"}, "stage": {"enum": ["admission", "provisioning", "execution", "artifact_capture", "verification"]}, "retryable": {"type": "boolean"}, "error": {"$ref": "#/$defs/error"}}
+    },
+    "verifierFailed": {
+      "type": "object", "additionalProperties": false, "required": ["status", "verifier"],
+      "properties": {"status": {"const": "verifier_failed"}, "verifier": {"$ref": "#/$defs/verifier", "properties": {"passed": {"const": false}}}}
+    },
+    "successful": {
+      "type": "object", "additionalProperties": false, "required": ["status", "verifier"],
+      "properties": {"status": {"const": "successful"}, "verifier": {"$ref": "#/$defs/verifier", "properties": {"passed": {"const": true}}}}
+    },
+    "usage": {
+      "type": "object", "additionalProperties": false, "required": ["input_tokens", "output_tokens", "provider_reported", "unavailable_fields"],
+      "properties": {
+        "input_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "output_tokens": {"type": ["integer", "null"], "minimum": 0},
+        "provider_reported": {"type": "boolean"},
+        "unavailable_fields": {"type": "array", "uniqueItems": true, "items": {"enum": ["input_tokens", "output_tokens"]}}
+      },
+      "allOf": [
+        {"if": {"properties": {"input_tokens": {"type": "null"}}}, "then": {"properties": {"unavailable_fields": {"contains": {"const": "input_tokens"}}}}, "else": {"properties": {"unavailable_fields": {"not": {"contains": {"const": "input_tokens"}}}}}},
+        {"if": {"properties": {"output_tokens": {"type": "null"}}}, "then": {"properties": {"unavailable_fields": {"contains": {"const": "output_tokens"}}}}, "else": {"properties": {"unavailable_fields": {"not": {"contains": {"const": "output_tokens"}}}}}},
+        {"if": {"properties": {"provider_reported": {"const": false}}}, "then": {"properties": {"input_tokens": {"type": "null"}, "output_tokens": {"type": "null"}}}}
+      ]
+    },
+    "timing": {
+      "type": "object", "additionalProperties": false, "required": ["started_at", "finished_at", "duration_ms"],
+      "properties": {"started_at": {"type": "string", "format": "date-time"}, "finished_at": {"type": "string", "format": "date-time"}, "duration_ms": {"type": "integer", "minimum": 0}}
+    },
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["harness", "requested_model", "resolved_model", "provider", "endpoint_host", "protocol", "requested_reasoning", "resolved_reasoning", "artifacts"],
+      "properties": {
+        "harness": {"type": "object", "additionalProperties": false, "required": ["name", "version"], "properties": {"name": {"enum": ["codex", "opencode"]}, "version": {"type": "string", "minLength": 1}}},
+        "requested_model": {"enum": ["gpt-5.6-sol", "glm-5.3", "muse-spark-1.3-contributor"]},
+        "resolved_model": {"type": ["string", "null"]},
+        "provider": {"enum": ["openai", "z-ai", "meta"]},
+        "endpoint_host": {"enum": ["chatgpt.com", "api.openai.com", "api.z.ai", "api.meta.ai"]},
+        "protocol": {"const": "openai-responses"},
+        "requested_reasoning": {"const": "high"},
+        "resolved_reasoning": {"type": ["string", "null"]},
+        "artifacts": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["kind", "path", "sha256"], "properties": {"kind": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}},
+        "repository_sanitization": {
+          "type": "object", "additionalProperties": false,
+          "required": ["contract_version", "implementation_sha256", "validated", "root_commit", "base_tree", "reachable_commit_count", "object_count", "forbidden_object_count", "filesystem_validated", "submodule_count", "submodule_manifest_sha256"],
+          "properties": {
+            "contract_version": {"type": "string", "minLength": 1},
+            "implementation_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "validated": {"const": true},
+            "root_commit": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+            "base_tree": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+            "reachable_commit_count": {"const": 1},
+            "object_count": {"type": "integer", "minimum": 1},
+            "forbidden_object_count": {"type": "integer", "minimum": 0},
+            "filesystem_validated": {"const": true},
+            "submodule_count": {"type": "integer", "minimum": 0},
+            "submodule_manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+          }
+        }
+      }
+    }
+  }
+}

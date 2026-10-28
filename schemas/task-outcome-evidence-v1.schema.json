@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/task-outcome-evidence-v1.schema.json",
+  "title": "Retained raw task outcome receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "terminal_record", "events"],
+  "properties": {
+    "schema_version": {"const": "task-outcome-evidence-1.0"},
+    "terminal_record": {"$ref": "#/$defs/terminalRecord"},
+    "events": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authentication", "admission", "workspace", "agent_activity", "termination_reason", "frozen_deadline_at", "deadline_event_at", "automatic_work_stopped_at", "candidate", "verification", "feedback_events", "automated_disposition", "human_disposition"],
+      "properties": {
+        "authentication": {"enum": ["succeeded", "failed", "unavailable"]},
+        "admission": {"enum": ["succeeded", "failed", "unavailable"]},
+        "workspace": {"enum": ["ready", "failed", "unavailable"]},
+        "agent_activity": {"enum": ["observed", "not_observed", "unavailable"]},
+        "termination_reason": {"enum": ["completed", "deadline_timeout", "manual_cancellation", "startup_stall", "agent_failure", "authentication_failure", "setup_failure", "provider_failure", "infrastructure_failure", "unknown"]},
+        "frozen_deadline_at": {"type": "string", "format": "date-time"},
+        "deadline_event_at": {"type": ["string", "null"], "format": "date-time"},
+        "automatic_work_stopped_at": {"type": "string", "format": "date-time"},
+        "candidate": {"$ref": "#/$defs/candidate"},
+        "verification": {"$ref": "#/$defs/verification"},
+        "feedback_events": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["returned_to_agent", "used_for_retry", "used_for_selection"]}
+        },
+        "automated_disposition": {"$ref": "#/$defs/disposition"},
+        "human_disposition": {"$ref": "#/$defs/disposition"}
+      }
+    }
+  },
+  "$defs": {
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact", "exported_at", "unavailable_reason"],
+      "properties": {
+        "artifact": {"type": ["string", "null"], "minLength": 1},
+        "exported_at": {"type": ["string", "null"], "format": "date-time"},
+        "unavailable_reason": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$"}
+      },
+      "allOf": [
+        {"if": {"properties": {"artifact": {"type": "string"}}}, "then": {"properties": {"exported_at": {"type": "string", "format": "date-time"}, "unavailable_reason": {"type": "null"}}}},
+        {"if": {"properties": {"artifact": {"type": "null"}}}, "then": {"properties": {"exported_at": {"type": "null"}, "unavailable_reason": {"type": "string", "minLength": 1}}}}
+      ]
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["started_at", "score", "report_artifact", "unavailable_reason"],
+      "properties": {
+        "started_at": {"type": ["string", "null"], "format": "date-time"},
+        "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 1},
+        "report_artifact": {"type": ["string", "null"], "minLength": 1},
+        "unavailable_reason": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$"}
+      },
+      "allOf": [
+        {"if": {"properties": {"score": {"type": "integer"}}}, "then": {"properties": {"started_at": {"type": "string", "format": "date-time"}, "report_artifact": {"type": "string", "minLength": 1}, "unavailable_reason": {"type": "null"}}}},
+        {"if": {"properties": {"score": {"type": "null"}}}, "then": {"properties": {"unavailable_reason": {"type": "string", "minLength": 1}}}}
+      ]
+    },
+    "disposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["applicable", "status"],
+      "properties": {
+        "applicable": {"type": "boolean"},
+        "status": {"type": "string", "minLength": 1}
+      }
+    },
+    "terminalRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result_id", "trial_id", "slot_id", "arm_id", "manifest_digest", "task", "attempt", "terminal"],
+      "properties": {
+        "result_id": {"type": "string", "format": "uuid"},
+        "trial_id": {"type": "string", "format": "uuid"},
+        "slot_id": {"type": "string", "format": "uuid"},
+        "arm_id": {"type": "string", "minLength": 1},
+        "manifest_digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+        "task": {"$ref": "https://agent-harness-evals.local/schemas/trial-result.schema.json#/properties/task"},
+        "attempt": {"type": "integer", "minimum": 1},
+        "terminal": {"const": true}
+      }
+    }
+  }
+}
