@@ -31,6 +31,9 @@ standard library toy above requires neither.
 
 ## What this edition contains
 
+See [architecture and coverage](docs/architecture-and-coverage.md) for the
+current public components, planned additions, and explicit limits.
+
 - A synthetic task and deterministic provider free execution and verification.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and

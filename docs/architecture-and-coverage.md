@@ -1,0 +1,40 @@
+# Architecture and coverage
+
+The intended source edition follows a public task through a configurable task
+source, a native agent adapter, execution and capture, then an independent
+verifier and a machine-readable result. The verifier checks the produced
+artifact; it does not accept the agent's own success report as a score.
+
+```text
+public task source -> attempt runner -> native adapter -> captured artifact
+                                              |
+captured artifact -> independent verifier -> result and failure record
+```
+
+## Current coverage
+
+The initial edition contains a provider-free synthetic task, deterministic
+execution and independent checks, selected process and security utilities,
+outcome schemas, focused tests, and an optional Inspect AI form of the toy.
+It also contains a reference-only task index and an attributed source patch
+for an experimental Codex runtime. The task index does not supply runnable
+task inputs. The patch does not supply a built binary.
+
+## Planned coverage and limits
+
+| Capability | Intended public form | Current limit |
+| --- | --- | --- |
+| Task source | Distributable public task with a separate trusted verifier | Only the synthetic toy runs today |
+| Configuration | User-supplied paths, output location, adapter selection and optional services | No portable live-run configuration yet |
+| Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | The toy does not exercise the full native path |
+| Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | Live adapters and credential preflight are not included yet |
+| Optional research | Public interface with a disabled or fixture implementation | No external research service ships with the edition |
+| Verification | Schemas and representative contract tests | Full clean-clone and live acceptance remain pending |
+
+Each native tool and provider keeps its own terms and requires user-supplied
+installation and credentials. Upstream task repositories and datasets keep
+their own rights. The edition excludes private task inputs and validators,
+run evidence, machine and account configuration, unreleased service packages,
+and comparative benchmark outcomes. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)
+for the material already included. No complete comparative benchmark result
+is claimed by this source edition.
