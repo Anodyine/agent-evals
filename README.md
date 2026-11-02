@@ -25,6 +25,49 @@ records the local fixture process exit, while `verifier` records independent
 behavioral checks. Candidate edits to the visible tests cannot change those
 trusted cases.
 
+## Configure a checkout
+
+The provider-free toy can also use user-owned paths without editing source:
+
+```sh
+cp config.example.toml config.toml
+python -m toy_harness.run --config config.toml --submission correct
+```
+
+This reads `toy_task/seed` and writes `.ahe-results/toy-result.json` in a
+private output directory. The example uses the `fixture` adapter and disabled
+research, so it needs no credentials or private services. `config.toml` and
+`.ahe-results/` are ignored by Git.
+
+The configuration loader accepts the following settings:
+
+| TOML setting | Environment override | Meaning and default |
+| --- | --- | --- |
+| `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
+| `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) on first write; an existing one must not be a symlink or be accessible by group or others |
+| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; also accepts `codex`, `opencode`, `claude-code`, `pi` for later native runners |
+| `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
+| `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
+| `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
+| `install.pi` | `AHE_PI_BIN` | Optional executable path |
+| `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
+| `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
+
+Paths are resolved relative to the TOML file, including paths supplied by
+environment variables. An empty environment variable counts as unset. An
+application may also pass explicit overrides to `load_config`, keyed
+`task_source`, `output_dir`, `adapter`, `research_enabled`,
+`research_endpoint`, or `install_<adapter>` (such as `install_claude_code`),
+with paths as strings or path objects; precedence is defaults, TOML,
+environment, then explicit overrides. An unknown section or setting is
+rejected without naming it; an unknown setting's message names its section.
+An invalid value fails with a message
+naming its setting, and the environment variable when one supplied the value.
+No message echoes a supplied path or URL. Adapter choice and
+install paths are machine settings, separate from frozen experimental arm and
+corpus identity. The toy runner accepts only `fixture`; native runners, their
+credential preflight, and the optional research implementation are planned.
+
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
 standard library toy above requires neither.

@@ -133,18 +133,30 @@ def assert_no_leased_secret(value: Any, secrets: Iterable[str] = ()) -> None:
             raise UnsafeArtifactError("leased credential crossed a persistence boundary")
 
 
-def prepare_output_directory(path: Path) -> Path:
-    """Create or validate a private, non-symlink artifact directory."""
+def check_output_directory(path: Path) -> None:
+    """Reject an artifact directory that is a symlink, a non-directory, or shared.
+
+    A path that does not exist yet passes; ``prepare_output_directory`` creates it
+    private.
+    """
     if path.is_symlink():
         raise UnsafeArtifactError("artifact directory must not be a symlink")
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
-    resolved = path.resolve(strict=True)
-    if not resolved.is_dir() or resolved.is_symlink():
+    if not path.exists():
+        return
+    if not path.is_dir():
         raise UnsafeArtifactError("artifact destination must be a directory")
-    if resolved.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+    if path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
         raise UnsafeArtifactError(
             "artifact directory must not be accessible by group or others"
         )
+
+
+def prepare_output_directory(path: Path) -> Path:
+    """Create or validate a private, non-symlink artifact directory."""
+    check_output_directory(path)
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    resolved = path.resolve(strict=True)
+    check_output_directory(resolved)
     return resolved
 
 

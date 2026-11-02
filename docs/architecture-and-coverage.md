@@ -25,7 +25,7 @@ task inputs. The patch does not supply a built binary.
 | Capability | Intended public form | Current limit |
 | --- | --- | --- |
 | Task source | Distributable public task with a separate trusted verifier | Only the synthetic toy runs today |
-| Configuration | User-supplied paths, output location, adapter selection and optional services | No portable live-run configuration yet |
+| Configuration | Validated TOML, environment, and explicit overrides for task source, output, adapter, install paths, and optional research | The toy consumes the path and output settings; native runners and research integration are still planned |
 | Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | The toy does not exercise the full native path |
 | Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | Live adapters and credential preflight are not included yet |
 | Optional research | Public interface with a disabled or fixture implementation | No external research service ships with the edition |

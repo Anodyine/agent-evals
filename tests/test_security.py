@@ -11,6 +11,7 @@ from agent_harness_evals.security import (
     REDACTED,
     UnsafeArtifactError,
     assert_safe_for_persistence,
+    check_output_directory,
     redact_for_persistence,
     redact_status_names,
     write_secure_json,
@@ -102,6 +103,29 @@ def test_secure_json_rejects_public_or_symlinked_destination(tmp_path: Path) -> 
     with pytest.raises(UnsafeArtifactError, match="symlink"):
         write_secure_json(link, {"safe": True})
     assert target.read_text() == "unchanged"
+
+
+def test_output_directory_check_accepts_absent_or_private_and_never_creates(
+    tmp_path: Path,
+) -> None:
+    absent = tmp_path / "absent"
+    check_output_directory(absent)
+    assert not absent.exists()
+    private = tmp_path / "private"
+    private.mkdir(mode=0o700)
+    check_output_directory(private)
+
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o750)
+    occupied = tmp_path / "occupied"
+    occupied.write_text("file")
+    link = tmp_path / "link"
+    link.symlink_to(private, target_is_directory=True)
+    for path, reason in ((shared, "group or others"), (occupied, "directory"),
+                         (link, "symlink")):
+        with pytest.raises(UnsafeArtifactError, match=reason):
+            check_output_directory(path)
 
 
 def test_secure_json_rejects_non_json_values(tmp_path: Path) -> None:
