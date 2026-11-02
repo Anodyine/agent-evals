@@ -13,5 +13,9 @@ license identifiers. The index contains references only. Each upstream
 repository retains its own license; this edition grants no rights to its
 source code, dataset content, tasks, or patches.
 
+The public task in `tasks/parse-duration-v1/` and its candidate patches in
+`fixtures/public-tasks/` were written for this edition by its owner, have no
+upstream source, and are covered by the root MIT license.
+
 Inspect AI is an optional dependency for the Inspect demonstration task and
 is installed from its own distribution; its source is not vendored here.

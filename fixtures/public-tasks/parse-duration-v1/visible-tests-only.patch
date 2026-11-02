@@ -1,0 +1,13 @@
+diff --git a/test_durations.py b/test_durations.py
+index e1902e4..81c47ef 100644
+--- a/test_durations.py
++++ b/test_durations.py
+@@ -8,7 +8,7 @@ class ParseDurationTests(unittest.TestCase):
+         self.assertEqual(parse_duration("90s"), 90)
+ 
+     def test_hours_and_minutes(self) -> None:
+-        self.assertEqual(parse_duration("1h30m"), 5400)
++        self.assertEqual(parse_duration("30m"), 1800)
+ 
+ 
+ if __name__ == "__main__":

@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 config.toml
 .ahe-results/
+.ahe-workspaces/
+candidate.patch

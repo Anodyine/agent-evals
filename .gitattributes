@@ -1,0 +1,2 @@
+# Diff context lines for unchanged blank lines are a single space.
+fixtures/public-tasks/**/*.patch -whitespace

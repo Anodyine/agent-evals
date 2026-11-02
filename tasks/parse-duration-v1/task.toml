@@ -1,0 +1,5 @@
+schema = "public-task/1"
+id = "parse-duration-v1"
+title = "Parse compact duration strings"
+license = "MIT"
+provenance = "Constructed for this source edition by its owner; no upstream source, dataset, or benchmark task."

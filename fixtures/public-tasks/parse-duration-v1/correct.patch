@@ -1,0 +1,23 @@
+diff --git a/durations.py b/durations.py
+index e39e27a..eefc86f 100644
+--- a/durations.py
++++ b/durations.py
+@@ -1,9 +1,15 @@
+ """Parse compact duration strings such as ``90s`` or ``1h30m``."""
+ 
+-_UNITS = {"h": 3600, "m": 60, "s": 1}
++import re
++
++_UNITS = (("d", 86400), ("h", 3600), ("m", 60), ("s", 1))
++_DURATION = re.compile("".join(f"(?:([0-9]+){unit})?" for unit, _ in _UNITS))
+ 
+ 
+ def parse_duration(text: str) -> int:
+     """Return the number of seconds in ``text``."""
+-    number, unit = text[:-1], text[-1]
+-    return int(number) * _UNITS[unit]
++    match = _DURATION.fullmatch(text.strip())
++    if match is None or not any(match.groups()):
++        raise ValueError("invalid duration")
++    return sum(int(number) * seconds
++               for number, (_, seconds) in zip(match.groups(), _UNITS) if number)

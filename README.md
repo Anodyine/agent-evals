@@ -72,12 +72,45 @@ An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
 standard library toy above requires neither.
 
+## Stage and verify a public task
+
+The `tasks/` directory is a public task source with one task,
+`parse-duration-v1`. Its trusted tests are kept apart from the files an agent
+sees. These commands need Python 3.12 and Git, and no private archive:
+
+```sh
+python -m agent_harness_evals.tasks list
+python -m agent_harness_evals.tasks stage parse-duration-v1 .ahe-workspaces/parse-duration-v1
+python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/correct.patch
+python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/visible-tests-only.patch
+```
+
+`list` prints the task's ID, license, and title. `stage` creates a Git
+workspace holding only the agent's files at a fixed base commit, and prints
+JSON with that `base_commit` and the `workspace` path. The agent's statement
+is `tasks/parse-duration-v1/prompt.md`. The two `verify` commands score a
+correct candidate patch (`"passed": true`) and one that weakens the visible
+tests but leaves the bug (`"passed": false`). To score your own edits to the
+staged workspace:
+
+```sh
+git -C .ahe-workspaces/parse-duration-v1 add --all
+git -C .ahe-workspaces/parse-duration-v1 diff --cached --binary HEAD > candidate.patch
+python -m agent_harness_evals.tasks verify parse-duration-v1 candidate.patch
+```
+
+`.ahe-workspaces/` and `candidate.patch` are ignored by Git. See
+[tasks/README.md](tasks/README.md) for the task format, the verifier's
+contract and limits, and the task's license and provenance.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
 current public components, planned additions, and explicit limits.
 
 - A synthetic task and deterministic provider free execution and verification.
+- A public task source with one owner-written task, `parse-duration-v1`, and
+  a trusted verifier that scores a candidate patch against hidden tests.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;
