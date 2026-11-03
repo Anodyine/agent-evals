@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/verifier-report-v1.schema.json",
+  "title": "Trusted verifier report v1",
+  "description": "A public task's trusted verdict on one candidate patch: every trusted test's status, or the reason scoring gave no verdict.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["task_id", "passed", "tests"],
+      "properties": {
+        "task_id": {"$ref": "#/$defs/taskId"},
+        "passed": {"type": "boolean"},
+        "tests": {"type": "object", "minProperties": 1, "additionalProperties": {"enum": ["passed", "failed", "error"]}}
+      },
+      "if": {"properties": {"passed": {"const": true}}},
+      "then": {"properties": {"tests": {"additionalProperties": {"const": "passed"}}}},
+      "else": {"properties": {"tests": {"not": {"additionalProperties": {"const": "passed"}}}}}
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["task_id", "passed", "error"],
+      "properties": {
+        "task_id": {"$ref": "#/$defs/taskId"},
+        "passed": {"const": false},
+        "error": {"enum": ["candidate patch did not apply", "trusted tests timed out", "trusted tests did not report"]}
+      }
+    }
+  ],
+  "$defs": {
+    "taskId": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"}
+  }
+}

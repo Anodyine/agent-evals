@@ -19,6 +19,9 @@ SCHEMAS = {
     "task-outcome-v2": ROOT / "schemas" / "task-outcome-v2.schema.json",
     "trial-result-v2": ROOT / "schemas" / "trial-result-v2.schema.json",
     "task-outcome-seal-v2": ROOT / "schemas" / "task-outcome-seal-v2.schema.json",
+    "attempt-trace-v1": ROOT / "schemas" / "attempt-trace-v1.schema.json",
+    "attempt-candidate-v1": ROOT / "schemas" / "attempt-candidate-v1.schema.json",
+    "verifier-report-v1": ROOT / "schemas" / "verifier-report-v1.schema.json",
 }
 
 

@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from agent_harness_evals.fixture_agent import BEHAVIORS
+from agent_harness_evals.security import UnsafeArtifactError
 from agent_harness_evals.task_source import TaskSourceError, list_tasks, load_task, stage_task
 from agent_harness_evals.task_verifier import verify_candidate
 
@@ -27,6 +29,15 @@ def main(argv: list[str] | None = None) -> None:
     verify = commands.add_parser("verify", help="score a candidate patch with trusted tests")
     verify.add_argument("task_id")
     verify.add_argument("patch", help="diff from the staged base commit, or - for stdin")
+    run = commands.add_parser(
+        "run", help="run one attempt with the provider-free fixture agent and score it")
+    run.add_argument("task_id")
+    run.add_argument("output", type=Path, help="private directory for attempt results")
+    run.add_argument("--fixture", choices=BEHAVIORS, default="correct",
+                     help="the fixture agent's scripted behavior (default: correct)")
+    run.add_argument("--agent-seconds", type=float, default=600,
+                     help="the native process's deadline in seconds, "
+                          "more than 0 and at most a week (default: 600)")
     args = parser.parse_args(argv)
     try:
         if args.command == "list":
@@ -45,6 +56,36 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error("destination could not be staged")
             print(json.dumps({"base_commit": staged.base_commit,
                               "workspace": str(staged.workspace)}, sort_keys=True))
+        elif args.command == "run":
+            # The runner validates against the published schemas, so it needs the
+            # locked environment; the other commands need the standard library only.
+            from agent_harness_evals.attempt import (
+                EvidenceRejected,
+                FixtureAdapter,
+                check_limit_seconds,
+                run_attempt,
+            )
+
+            try:
+                check_limit_seconds(args.agent_seconds)
+            except ValueError as exc:
+                parser.error(f"--agent-seconds: {exc}")
+            task = load_task(args.source, args.task_id)
+            try:
+                record = run_attempt(task, FixtureAdapter(args.fixture), args.output,
+                                     agent_seconds=args.agent_seconds)
+            except (EvidenceRejected, UnsafeArtifactError) as exc:  # messages hold no content
+                parser.error(f"attempt evidence could not be recorded: {exc}")
+            except OSError:
+                parser.error("output directory could not be written")
+            primary = record.result["outcome_dimensions"]["primary_task_outcome"]
+            print(json.dumps({
+                "result": str(record.directory / "result.json"),
+                "trace": str(record.directory / "trace.json"),
+                "primary": {key: primary[key] for key in ("status", "score", "reason")},
+                "failures": [{key: failure[key] for key in ("class", "code", "phase")}
+                             for failure in record.trace["failures"]],
+            }, sort_keys=True))
         else:
             task = load_task(args.source, args.task_id)
             try:

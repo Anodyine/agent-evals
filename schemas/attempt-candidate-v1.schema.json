@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/attempt-candidate-v1.schema.json",
+  "title": "Exported attempt candidate v1",
+  "description": "The candidate patch an attempt scored. sha256 and bytes name the exact patch bytes; patch is their decoded, redacted text.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "sha256", "bytes", "patch", "unavailable_reason"],
+  "properties": {
+    "status": {"const": "exported"},
+    "sha256": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "bytes": {"type": "integer", "minimum": 0},
+    "patch": {"type": "string"},
+    "unavailable_reason": {"type": "null"}
+  }
+}

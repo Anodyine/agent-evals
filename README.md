@@ -103,6 +103,28 @@ python -m agent_harness_evals.tasks verify parse-duration-v1 candidate.patch
 [tasks/README.md](tasks/README.md) for the task format, the verifier's
 contract and limits, and the task's license and provenance.
 
+## Run a fixture attempt
+
+An attempt takes a task through the whole path a native agent will: stage,
+native process, capture of the agent's patch, the trusted verifier, and a
+result record. The edition's native agent is a provider-free fixture process
+that applies a fixed patch or fails in a scripted way. The runner validates
+its output against the published schemas, so it needs the locked environment:
+
+```sh
+uv sync --locked
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --fixture correct
+```
+
+It prints a summary with a passed primary outcome and no failures, and writes
+the result, trace, lifecycle evidence, verifier report, and candidate under
+`.ahe-results/attempts/<trial-id>/`. Other fixture behaviors weaken only the
+visible tests, leave the task unchanged, or end in a transport or agent
+failure. An attempt is operational qualification, not a
+comparative benchmark result. See
+[attempt output and failure taxonomy](docs/attempt-output.md) for the output
+contract, the failure classes, and the runner's limits.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
@@ -110,7 +132,11 @@ current public components, planned additions, and explicit limits.
 
 - A synthetic task and deterministic provider free execution and verification.
 - A public task source with one owner-written task, `parse-duration-v1`, and
-  a trusted verifier that scores a candidate patch against hidden tests.
+  a trusted verifier that scores a candidate patch against hidden tests,
+  with the candidate's code contained in a separate process.
+- An attempt runner that takes a public task through a native process,
+  patch capture, and the trusted verifier to a schema-validated result and
+  trace, with a provider-free fixture agent and a published failure taxonomy.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-harness-evals.local/schemas/attempt-trace-v1.schema.json",
+  "title": "Public attempt trace v1",
+  "description": "What one public attempt did, phase by phase, with each failure classed as transport, agent, verifier, or infrastructure. Its result is the adjacent trial-result v2 document, which binds this trace by digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result_id", "trial_id", "manifest", "phases", "native", "capture", "failures"],
+  "properties": {
+    "schema_version": {"const": "attempt-trace-1.0"},
+    "result_id": {"type": "string", "format": "uuid"},
+    "trial_id": {"type": "string", "format": "uuid"},
+    "manifest": {
+      "description": "The attempt's frozen inputs; the result's manifest_digest is the SHA-256 of its canonical JSON.",
+      "type": "object", "additionalProperties": false,
+      "required": ["purpose", "arm", "task", "limits"],
+      "properties": {
+        "purpose": {"const": "operational_qualification"},
+        "arm": {
+          "type": "object", "additionalProperties": false,
+          "required": ["arm_id", "harness", "version", "requested_model", "resolved_model", "provider", "endpoint_host", "protocol", "reasoning"],
+          "properties": {
+            "arm_id": {"type": "string", "minLength": 1},
+            "harness": {"type": "string", "minLength": 1},
+            "version": {"type": "string", "minLength": 1},
+            "behavior": {"type": "string", "minLength": 1},
+            "requested_model": {"type": "string", "minLength": 1},
+            "resolved_model": {"type": ["string", "null"], "minLength": 1},
+            "provider": {"type": "string", "minLength": 1},
+            "endpoint_host": {"type": "string", "minLength": 1},
+            "protocol": {"type": "string", "minLength": 1},
+            "reasoning": {"type": "string", "minLength": 1}
+          }
+        },
+        "task": {
+          "type": "object", "additionalProperties": false, "required": ["id", "revision"],
+          "properties": {
+            "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$"},
+            "revision": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}
+          }
+        },
+        "limits": {
+          "type": "object", "additionalProperties": false,
+          "required": ["agent_seconds", "verifier_seconds", "candidate_bytes"],
+          "properties": {
+            "agent_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 604800},
+            "verifier_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 604800},
+            "candidate_bytes": {"type": "integer", "minimum": 1}
+          }
+        }
+      }
+    },
+    "phases": {
+      "type": "object", "additionalProperties": false,
+      "required": ["stage", "agent", "capture", "verify"],
+      "properties": {
+        "stage": {"$ref": "#/$defs/phase"},
+        "agent": {"$ref": "#/$defs/phase"},
+        "capture": {"$ref": "#/$defs/phase"},
+        "verify": {"$ref": "#/$defs/phase"}
+      }
+    },
+    "native": {
+      "description": "The native process as observed; null when it never started.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["exit_status", "timed_out", "stream_completed", "stream_records", "stream_records_truncated", "stdout", "stderr", "stdout_truncated", "stderr_truncated"],
+          "properties": {
+            "exit_status": {"type": ["integer", "null"]},
+            "timed_out": {"type": "boolean"},
+            "stream_completed": {"type": "boolean"},
+            "stream_records": {
+              "type": "array", "maxItems": 10000,
+              "items": {
+                "type": "object", "additionalProperties": false,
+                "required": ["batch", "arrived_ms", "event_type"],
+                "properties": {
+                  "batch": {"type": "integer", "minimum": 1},
+                  "arrived_ms": {"type": "integer", "minimum": 0},
+                  "event_type": {"type": "string"}
+                }
+              }
+            },
+            "stream_records_truncated": {"type": "boolean"},
+            "stdout": {"type": "string"},
+            "stderr": {"type": "string"},
+            "stdout_truncated": {"type": "boolean"},
+            "stderr_truncated": {"type": "boolean"}
+          },
+          "if": {"properties": {"timed_out": {"const": true}}},
+          "then": {"properties": {"exit_status": {"type": "null"}, "stream_completed": {"const": false}}},
+          "else": {"properties": {"exit_status": {"type": "integer"}, "stream_completed": {"const": true}}}
+        }
+      ]
+    },
+    "capture": {
+      "description": "How the agent's workspace became a candidate; null when there was no workspace.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["status", "reason", "base_commit", "excluded_paths", "excluded_count"],
+          "properties": {
+            "status": {"enum": ["captured", "failed"]},
+            "reason": {"type": ["string", "null"], "minLength": 1},
+            "base_commit": {"type": "string", "pattern": "^[0-9a-f]{40,64}$"},
+            "excluded_paths": {"type": "array", "maxItems": 1000, "items": {"type": "string", "minLength": 1}},
+            "excluded_count": {"type": "integer", "minimum": 0}
+          },
+          "if": {"properties": {"status": {"const": "captured"}}},
+          "then": {"properties": {"reason": {"type": "null"}}},
+          "else": {"properties": {"reason": {"type": "string"}}}
+        }
+      ]
+    },
+    "failures": {"type": "array", "items": {"$ref": "#/$defs/failure"}}
+  },
+  "$defs": {
+    "phase": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false, "required": ["started_at", "finished_at"],
+          "properties": {
+            "started_at": {"type": "string", "format": "date-time"},
+            "finished_at": {"type": "string", "format": "date-time"}
+          }
+        }
+      ]
+    },
+    "failure": {
+      "type": "object", "additionalProperties": false,
+      "required": ["class", "code", "phase", "message"],
+      "properties": {
+        "class": {"enum": ["transport", "agent", "verifier", "infrastructure"]},
+        "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "phase": {"enum": ["stage", "agent", "capture", "verify"]},
+        "message": {"type": "string", "minLength": 1}
+      },
+      "allOf": [
+        {"if": {"properties": {"class": {"const": "transport"}}}, "then": {"properties": {"code": {"enum": ["provider_failure", "authentication_failure"]}, "phase": {"const": "agent"}}}},
+        {"if": {"properties": {"class": {"const": "agent"}}}, "then": {"properties": {"code": {"enum": ["agent_failure", "deadline_timeout", "candidate_oversized"]}}}},
+        {"if": {"properties": {"class": {"const": "verifier"}}}, "then": {"properties": {"code": {"enum": ["candidate_patch_rejected", "verifier_timed_out", "verifier_report_unavailable", "verifier_unavailable"]}, "phase": {"const": "verify"}}}},
+        {"if": {"properties": {"class": {"const": "infrastructure"}}}, "then": {"properties": {"code": {"enum": ["workspace_unavailable", "native_process_unavailable", "candidate_capture_failed"]}}}}
+      ]
+    }
+  }
+}
