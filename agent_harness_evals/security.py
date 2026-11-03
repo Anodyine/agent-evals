@@ -152,9 +152,14 @@ def check_output_directory(path: Path) -> None:
 
 
 def prepare_output_directory(path: Path) -> Path:
-    """Create or validate a private, non-symlink artifact directory."""
+    """Create or validate a private, non-symlink artifact directory.
+
+    Missing parents are created private too; existing ones are left as they are.
+    """
     check_output_directory(path)
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for directory in (*reversed(path.parents), path):
+        if not directory.exists():
+            directory.mkdir(mode=0o700, exist_ok=True)
     resolved = path.resolve(strict=True)
     check_output_directory(resolved)
     return resolved

@@ -44,7 +44,7 @@ The configuration loader accepts the following settings:
 | TOML setting | Environment override | Meaning and default |
 | --- | --- | --- |
 | `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
-| `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) on first write; an existing one must not be a symlink or be accessible by group or others |
+| `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
 | `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm for the attempt runner; also accepts `opencode`, `claude-code`, `pi` for adapters still planned |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
@@ -193,8 +193,8 @@ summary. Instead of the environment variables, `config.toml` can set
 task source and the output directory remain the command's own arguments.
 The configuration's `paths.output_dir` is still checked, and must be private:
 `AHE_OUTPUT_DIR` points it at the attempt directory, which the runner creates
-private, rather than at a `.ahe-results` an earlier command may have left
-readable to others. See
+private, so a `.ahe-results` made readable to others outside the runner does
+not stop the run. See
 [the Codex adapter](docs/attempt-output.md#codex-adapter) for what an attempt
 records.
 

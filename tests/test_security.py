@@ -12,6 +12,7 @@ from agent_harness_evals.security import (
     UnsafeArtifactError,
     assert_safe_for_persistence,
     check_output_directory,
+    prepare_output_directory,
     redact_for_persistence,
     redact_status_names,
     write_secure_json,
@@ -126,6 +127,23 @@ def test_output_directory_check_accepts_absent_or_private_and_never_creates(
                          (link, "symlink")):
         with pytest.raises(UnsafeArtifactError, match=reason):
             check_output_directory(path)
+
+
+def test_output_directory_creates_missing_parents_private_and_leaves_existing_ones(
+    tmp_path: Path,
+) -> None:
+    existing = tmp_path / "existing"
+    existing.mkdir()
+    existing.chmod(0o755)
+    output = existing / "results" / "attempts"
+    previous = os.umask(0o022)
+    try:
+        prepare_output_directory(output)
+    finally:
+        os.umask(previous)
+    assert stat.S_IMODE((existing / "results").stat().st_mode) == 0o700
+    assert stat.S_IMODE(output.stat().st_mode) == 0o700
+    assert stat.S_IMODE(existing.stat().st_mode) == 0o755
 
 
 def test_secure_json_rejects_non_json_values(tmp_path: Path) -> None:

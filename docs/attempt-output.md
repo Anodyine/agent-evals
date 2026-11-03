@@ -37,7 +37,8 @@ no failures. The second prints an `unknown` outcome with no score and one
 
 ## Output contract
 
-The output directory is created private (mode 0700). Each attempt writes a new
+The output directory, and any missing parent of it, is created private (mode
+0700); a parent that already exists is left as it is. Each attempt writes a new
 directory named by its trial ID, holding mode-0600 JSON files:
 
 | File | Schema | Content |
