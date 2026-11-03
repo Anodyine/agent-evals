@@ -7,13 +7,19 @@ output_dir = ".ahe-results"
 [run]
 adapter = "fixture"
 
-# Optional executable paths for later native adapters. If omitted, a later
-# adapter may use its documented tool discovery behavior.
+# Optional executable paths for native adapters. If omitted, an adapter uses
+# its documented tool discovery behavior, such as `codex` on the search path.
 # [install]
 # codex = "/path/to/codex"
 # opencode = "/path/to/opencode"
 # claude-code = "/path/to/claude"
 # pi = "/path/to/pi"
+
+# Optional credential files. A Codex arm needs the auth.json written by
+# `codex login`; group and others must have no access to it (mode 0600 does
+# this), and it is never copied into results.
+# [credentials]
+# codex = "/path/to/auth.json"
 
 [research]
 enabled = false

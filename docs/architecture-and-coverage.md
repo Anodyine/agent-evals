@@ -24,6 +24,9 @@ through the full path with a provider-free fixture agent: stage, native
 process, capture, trusted verifier, and a schema-validated result and trace
 whose failures are classed as transport, agent, verifier, or infrastructure;
 see [attempt output and failure taxonomy](attempt-output.md).
+A Codex adapter runs OpenAI's Codex CLI through the same path, selected and
+preflighted through the public configuration with a user-supplied ChatGPT
+sign-in; its contract tests use a deterministic stand-in for `codex`.
 It also contains a reference-only task index and an attributed source patch
 for an experimental Codex runtime. The task index does not supply runnable
 task inputs. The patch does not supply a built binary.
@@ -33,9 +36,9 @@ task inputs. The patch does not supply a built binary.
 | Capability | Intended public form | Current limit |
 | --- | --- | --- |
 | Task source | Distributable public task with a separate trusted verifier | One public task; scoring contains the candidate by process, not by operating system sandbox |
-| Configuration | Validated TOML, environment, and explicit overrides for task source, output, adapter, install paths, and optional research | The toy consumes the path and output settings; the attempt runner takes its paths as arguments, and native adapters and research integration are still planned |
-| Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | The provider-free fixture is the only native agent; it runs on the host without a sandbox, and every attempt is operational qualification, not a comparative result |
-| Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | Live adapters and credential preflight are not included yet |
+| Configuration | Validated TOML, environment, and explicit overrides for task source, output, adapter, install paths, credentials, and optional research | The toy consumes the path and output settings; the attempt runner takes its paths as arguments and reads the adapter, install paths, and credentials from `--config`; research integration is still planned |
+| Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | Native agents run on the host as the current user: the fixture without a sandbox, Codex with its own sandbox confining the writes and network of the commands it runs but not their reads; every attempt is operational qualification, not a comparative result |
+| Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | Codex is published: a pinned version probe, a ChatGPT sign-in credential, and a stand-in fixture; its live runs are the user's. OpenCode, Claude Code, and Pi are not included yet |
 | Optional research | Public interface with a disabled or fixture implementation | No external research service ships with the edition |
 | Verification | Schemas and representative contract tests | Full clean-clone and live acceptance remain pending |
 

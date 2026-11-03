@@ -386,3 +386,62 @@ def test_missing_endpoint_names_where_research_was_enabled(tmp_path):
 
     with pytest.raises(ConfigError, match=r"research.enabled \(from AHE_RESEARCH_ENABLED\)"):
         load_config(config_path, environ={"AHE_RESEARCH_ENABLED": "true"})
+
+
+def _credential_config(tmp_path, mode=0o600):
+    (tmp_path / "task").mkdir()
+    credential = tmp_path / "codex-auth.json"
+    credential.write_text("{}", encoding="utf-8")
+    credential.chmod(mode)
+    config_path = tmp_path / "run.toml"
+    config_path.write_text(
+        '[paths]\ntask_source = "task"\noutput_dir = "results"\n'
+        '[run]\nadapter = "codex"\n[credentials]\ncodex = "codex-auth.json"\n',
+        encoding="utf-8",
+    )
+    return config_path, credential
+
+
+def test_a_credential_path_is_a_user_setting_resolved_like_the_others(tmp_path):
+    config_path, credential = _credential_config(tmp_path)
+
+    config = load_config(config_path, environ={})
+
+    assert config.credential_paths == {"codex": credential}
+
+
+def test_the_environment_can_supply_the_credential_path(tmp_path):
+    config_path, _ = _credential_config(tmp_path)
+    other = tmp_path / "other-auth.json"
+    other.write_text("{}", encoding="utf-8")
+    other.chmod(0o600)
+
+    config = load_config(config_path, environ={"AHE_CODEX_CREDENTIALS": "other-auth.json"})
+
+    assert config.credential_paths == {"codex": other}
+
+
+@pytest.mark.parametrize("mode", [0o640, 0o604])
+def test_a_credential_others_can_read_is_rejected_without_echoing_it(tmp_path, mode):
+    config_path, credential = _credential_config(tmp_path, mode)
+
+    with pytest.raises(ConfigError, match="credentials.codex") as error:
+        load_config(config_path, environ={})
+
+    assert str(credential) not in str(error.value)
+
+
+def test_a_missing_credential_file_is_rejected_by_setting(tmp_path):
+    config_path, credential = _credential_config(tmp_path)
+    credential.unlink()
+
+    with pytest.raises(ConfigError, match="credentials.codex"):
+        load_config(config_path, environ={})
+
+
+def test_credentials_are_kept_only_for_adapters_that_take_them(tmp_path):
+    config_path, _ = _credential_config(tmp_path)
+    config_path.write_text(config_path.read_text() + 'pi = "codex-auth.json"\n')
+
+    with pytest.raises(ConfigError, match="credentials contains unsupported settings"):
+        load_config(config_path, environ={})

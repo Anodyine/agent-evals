@@ -8,11 +8,16 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from agent_harness_evals.fixture_agent import BEHAVIORS
+from agent_harness_evals.portable_config import ConfigError, load_config
 from agent_harness_evals.security import UnsafeArtifactError
 from agent_harness_evals.task_source import TaskSourceError, list_tasks, load_task, stage_task
 from agent_harness_evals.task_verifier import verify_candidate
+
+if TYPE_CHECKING:
+    from agent_harness_evals.attempt import NativeAdapter
 
 BUNDLED_TASKS = Path(__file__).resolve().parents[1] / "tasks"
 
@@ -30,14 +35,20 @@ def main(argv: list[str] | None = None) -> None:
     verify.add_argument("task_id")
     verify.add_argument("patch", help="diff from the staged base commit, or - for stdin")
     run = commands.add_parser(
-        "run", help="run one attempt with the provider-free fixture agent and score it")
+        "run", help="run one attempt with the fixture agent or the configured arm, and score it")
     run.add_argument("task_id")
     run.add_argument("output", type=Path, help="private directory for attempt results")
-    run.add_argument("--fixture", choices=BEHAVIORS, default="correct",
+    run.add_argument("--fixture", choices=BEHAVIORS,
                      help="the fixture agent's scripted behavior (default: correct)")
+    run.add_argument("--config", type=Path,
+                     help="checkout configuration whose run.adapter selects the arm")
     run.add_argument("--agent-seconds", type=float, default=600,
                      help="the native process's deadline in seconds, "
                           "more than 0 and at most a week (default: 600)")
+    preflight = commands.add_parser(
+        "preflight", help="check that the configured arm's tool and credential are usable")
+    preflight.add_argument("--config", type=Path, required=True,
+                           help="checkout configuration whose run.adapter selects the arm")
     args = parser.parse_args(argv)
     try:
         if args.command == "list":
@@ -56,12 +67,16 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error("destination could not be staged")
             print(json.dumps({"base_commit": staged.base_commit,
                               "workspace": str(staged.workspace)}, sort_keys=True))
+        elif args.command == "preflight":
+            arm = _configured_adapter(parser, args).arm()
+            print(json.dumps({key: arm[key] for key in ("arm_id", "harness", "version")},
+                             sort_keys=True))
         elif args.command == "run":
-            # The runner validates against the published schemas, so it needs the
-            # locked environment; the other commands need the standard library only.
+            # The runner validates against the published schemas, so it and
+            # preflight need the locked environment; list, stage, and verify need
+            # the standard library only.
             from agent_harness_evals.attempt import (
                 EvidenceRejected,
-                FixtureAdapter,
                 check_limit_seconds,
                 run_attempt,
             )
@@ -71,8 +86,9 @@ def main(argv: list[str] | None = None) -> None:
             except ValueError as exc:
                 parser.error(f"--agent-seconds: {exc}")
             task = load_task(args.source, args.task_id)
+            adapter = _configured_adapter(parser, args)
             try:
-                record = run_attempt(task, FixtureAdapter(args.fixture), args.output,
+                record = run_attempt(task, adapter, args.output,
                                      agent_seconds=args.agent_seconds)
             except (EvidenceRejected, UnsafeArtifactError) as exc:  # messages hold no content
                 parser.error(f"attempt evidence could not be recorded: {exc}")
@@ -99,6 +115,35 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error("candidate could not be staged for scoring")
             print(json.dumps(report, sort_keys=True))
     except TaskSourceError as exc:
+        parser.error(str(exc))
+
+
+def _configured_adapter(parser: argparse.ArgumentParser,
+                        args: argparse.Namespace) -> NativeAdapter:
+    """The arm ``run.adapter`` selects, preflighted; the fixture without a configuration."""
+    from agent_harness_evals.attempt import FixtureAdapter, PreflightError
+
+    behavior = getattr(args, "fixture", None)
+    if args.config is None:
+        return FixtureAdapter(behavior or "correct")
+    try:
+        config = load_config(args.config)
+    except ConfigError as exc:
+        parser.error(str(exc))
+    if config.adapter == "fixture":
+        return FixtureAdapter(behavior or "correct")
+    if behavior is not None:
+        parser.error(f"--fixture selects the fixture agent, but {config.name('adapter')} "
+                     f"is {config.adapter}")
+    if config.adapter != "codex":
+        parser.error(f"{config.name('adapter')} {config.adapter} has no adapter "
+                     "in this edition yet")
+    from agent_harness_evals.codex_adapter import preflight_codex
+
+    try:
+        return preflight_codex(config.install_paths.get("codex"),
+                               config.credential_paths.get("codex"))
+    except PreflightError as exc:
         parser.error(str(exc))
 
 

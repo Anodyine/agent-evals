@@ -698,7 +698,7 @@ def test_the_whole_stream_decides_how_the_agent_ended(tmp_path):
 
 
 def test_reading_the_stream_keeps_no_more_than_how_it_ended():
-    stream = FixtureAdapter("correct").stream()
+    stream = FixtureAdapter("correct").stream(Path())
     for index in range(1000):
         stream.observe({"type": "error", "error": {"kind": f"k{index}", "message": "m" * 5000}})
 

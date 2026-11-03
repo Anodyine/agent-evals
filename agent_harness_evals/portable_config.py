@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 import tomllib
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -19,12 +20,13 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class PortableConfig:
-    """Validated machine settings: resolved paths, adapter choice, and research use."""
+    """Validated machine settings: resolved paths, adapter choice, credentials, and research use."""
 
     task_source: Path
     output_dir: Path
     adapter: str = "fixture"
     install_paths: Mapping[str, Path] = field(default_factory=dict)
+    credential_paths: Mapping[str, Path] = field(default_factory=dict)
     research_enabled: bool = False
     research_endpoint: str | None = None
     setting_names: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
@@ -36,16 +38,23 @@ class PortableConfig:
 
 _INSTALL_ADAPTERS = ("codex", "opencode", "claude-code", "pi")
 _ADAPTERS = ("fixture", *_INSTALL_ADAPTERS)
+# Adapters that take a user-supplied credential file.
+_CREDENTIAL_ADAPTERS = ("codex",)
 _SECTIONS = {
     "paths": {"task_source", "output_dir"},
     "run": {"adapter"},
     "install": set(_INSTALL_ADAPTERS),
+    "credentials": set(_CREDENTIAL_ADAPTERS),
     "research": {"enabled", "endpoint"},
 }
 
 
 def _install_setting(adapter: str) -> str:
     return f"install_{adapter.replace('-', '_')}"
+
+
+def _credential_setting(adapter: str) -> str:
+    return f"credentials_{adapter.replace('-', '_')}"
 
 
 # Each loader setting's TOML name and environment variable; explicit overrides use
@@ -57,6 +66,8 @@ _TOML_NAMES = {
     "research_enabled": "research.enabled",
     "research_endpoint": "research.endpoint",
     **{_install_setting(adapter): f"install.{adapter}" for adapter in _INSTALL_ADAPTERS},
+    **{_credential_setting(adapter): f"credentials.{adapter}"
+       for adapter in _CREDENTIAL_ADAPTERS},
 }
 _ENVIRONMENT = {
     "task_source": "AHE_TASK_SOURCE",
@@ -66,6 +77,8 @@ _ENVIRONMENT = {
     "research_endpoint": "AHE_RESEARCH_ENDPOINT",
     **{_install_setting(adapter): f"AHE_{adapter.upper().replace('-', '_')}_BIN"
        for adapter in _INSTALL_ADAPTERS},
+    **{_credential_setting(adapter): f"AHE_{adapter.upper().replace('-', '_')}_CREDENTIALS"
+       for adapter in _CREDENTIAL_ADAPTERS},
 }
 
 
@@ -126,6 +139,20 @@ def load_config(
             if not binary.is_file() or not os.access(binary, os.X_OK):
                 raise ConfigError(f"{name} must name an executable file")
         install_paths[adapter] = binary
+    credential_paths = {}
+    for adapter in _CREDENTIAL_ADAPTERS:
+        value = values[_credential_setting(adapter)]
+        if value is None:
+            continue
+        name = names[_credential_setting(adapter)]
+        with _unusable_path(name):
+            credential = _path(base, name, value).resolve()
+            status = credential.stat()
+            if (not stat.S_ISREG(status.st_mode)
+                    or status.st_mode & (stat.S_IRWXG | stat.S_IRWXO)):
+                raise ConfigError(
+                    f"{name} must name a file private to the current user")
+        credential_paths[adapter] = credential
     enabled = values["research_enabled"]
     if not isinstance(enabled, bool):
         raise ConfigError(f"{names['research_enabled']} must be true or false")
@@ -141,6 +168,7 @@ def load_config(
         )
     return PortableConfig(task_source=task_source, output_dir=output_dir,
                           adapter=values["adapter"], install_paths=install_paths,
+                          credential_paths=credential_paths,
                           research_enabled=enabled, research_endpoint=endpoint,
                           setting_names=names)
 
@@ -164,6 +192,7 @@ def _file_values(config_path: Path) -> dict[str, object]:
     paths = document.get("paths", {})
     research = document.get("research", {})
     install = document.get("install", {})
+    credentials = document.get("credentials", {})
     values: dict[str, object] = {
         "task_source": paths.get("task_source"),
         "output_dir": paths.get("output_dir"),
@@ -173,6 +202,8 @@ def _file_values(config_path: Path) -> dict[str, object]:
     }
     for adapter in _INSTALL_ADAPTERS:
         values[_install_setting(adapter)] = install.get(adapter)
+    for adapter in _CREDENTIAL_ADAPTERS:
+        values[_credential_setting(adapter)] = credentials.get(adapter)
     return values
 
 

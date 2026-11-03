@@ -45,11 +45,12 @@ The configuration loader accepts the following settings:
 | --- | --- | --- |
 | `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
 | `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) on first write; an existing one must not be a symlink or be accessible by group or others |
-| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; also accepts `codex`, `opencode`, `claude-code`, `pi` for later native runners |
+| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm for the attempt runner; also accepts `opencode`, `claude-code`, `pi` for adapters still planned |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
 | `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
 | `install.pi` | `AHE_PI_BIN` | Optional executable path |
+| `credentials.codex` | `AHE_CODEX_CREDENTIALS` | Optional path to a Codex `auth.json`; it must be a regular file that group and others cannot access |
 | `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
 | `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
 
@@ -57,16 +58,20 @@ Paths are resolved relative to the TOML file, including paths supplied by
 environment variables. An empty environment variable counts as unset. An
 application may also pass explicit overrides to `load_config`, keyed
 `task_source`, `output_dir`, `adapter`, `research_enabled`,
-`research_endpoint`, or `install_<adapter>` (such as `install_claude_code`),
-with paths as strings or path objects; precedence is defaults, TOML,
-environment, then explicit overrides. An unknown section or setting is
-rejected without naming it; an unknown setting's message names its section.
+`research_endpoint`, `install_<adapter>` (such as `install_claude_code`), or
+`credentials_codex`, with paths as strings or path objects; precedence is
+defaults, TOML, environment, then explicit overrides. An unknown section or
+setting is rejected without naming it; an unknown setting's message names its
+section.
 An invalid value fails with a message
 naming its setting, and the environment variable when one supplied the value.
-No message echoes a supplied path or URL. Adapter choice and
-install paths are machine settings, separate from frozen experimental arm and
-corpus identity. The toy runner accepts only `fixture`; native runners, their
-credential preflight, and the optional research implementation are planned.
+No message echoes a supplied path or URL. Adapter choice, install paths, and
+credentials are machine settings, separate from frozen experimental arm and
+corpus identity. The toy runner accepts only `fixture`. The attempt runner
+reads `run.adapter`, the install paths, and the credentials when given
+`--config` (see [Run a Codex attempt](#run-a-codex-attempt)). The OpenCode,
+Claude Code, and Pi adapters and the optional research implementation are
+planned.
 
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
@@ -125,6 +130,74 @@ comparative benchmark result. See
 [attempt output and failure taxonomy](docs/attempt-output.md) for the output
 contract, the failure classes, and the runner's limits.
 
+## Run a Codex attempt
+
+The Codex adapter runs OpenAI's Codex CLI as the native agent, through the
+same stage, capture, and trusted verifier as the fixture. Its arm is the
+private harness's Codex profile, `codex-gpt-5.6-sol`: Codex 0.144.0 with model
+`gpt-5.6-sol` at `high` reasoning, signed in with a ChatGPT account. A run
+calls OpenAI with your account and uses its quota. The edition's tests drive
+the adapter with a stand-in for `codex` and never call a provider. An attempt
+is operational qualification, not a comparative benchmark result.
+
+Codex runs on your host as you. The adapter has Codex's own sandbox confine
+the commands Codex runs to writing the workspace, without network access, but
+those commands can still read whatever you can, including this checkout's
+trusted tests. Run the edition in a container, virtual machine, or separate
+account when that matters; see
+[the runner's limits](docs/attempt-output.md#limits).
+
+Install the pinned Codex from the official `@openai/codex` npm package (this
+needs Node.js and npm), into its own prefix so it leaves any other Codex alone:
+
+```sh
+npm install --prefix "$HOME/.ahe-codex-cli" @openai/codex@0.144.0
+export AHE_CODEX_BIN="$HOME/.ahe-codex-cli/node_modules/.bin/codex"
+"$AHE_CODEX_BIN" --version
+```
+
+The last command prints `codex-cli 0.144.0`, the version preflight requires.
+The same release is on
+[Codex's GitHub releases](https://github.com/openai/codex/releases).
+Without `install.codex` or `AHE_CODEX_BIN`, the adapter uses the `codex` on
+your search path.
+
+Sign in once into a Codex home kept for this edition, apart from your own
+Codex settings. `codex login` opens a browser for the ChatGPT sign-in; add
+`--device-auth` on a host without one:
+
+```sh
+mkdir -p -m 700 "$HOME/.ahe-codex"
+CODEX_HOME="$HOME/.ahe-codex" "$AHE_CODEX_BIN" login -c cli_auth_credentials_store=file
+export AHE_CODEX_CREDENTIALS="$HOME/.ahe-codex/auth.json"
+```
+
+This writes your sign-in tokens to `$HOME/.ahe-codex/auth.json`; nothing in
+the checkout holds a credential. Only a ChatGPT sign-in is accepted: an API
+key would reach a different endpoint than the arm records. Then select the
+arm, check it, and run it:
+
+```sh
+cp config.example.toml config.toml
+export AHE_ADAPTER=codex AHE_OUTPUT_DIR=.ahe-results/attempts
+uv sync --locked
+uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
+```
+
+`preflight` prints the arm's ID, harness, and version once
+`codex --version` reports 0.144.0 and the credential is a ChatGPT sign-in; it
+calls no provider. `run` preflights the same way, then prints the attempt
+summary. Instead of the environment variables, `config.toml` can set
+`run.adapter`, `install.codex`, and `credentials.codex`. With `--config`, the
+task source and the output directory remain the command's own arguments.
+The configuration's `paths.output_dir` is still checked, and must be private:
+`AHE_OUTPUT_DIR` points it at the attempt directory, which the runner creates
+private, rather than at a `.ahe-results` an earlier command may have left
+readable to others. See
+[the Codex adapter](docs/attempt-output.md#codex-adapter) for what an attempt
+records.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
@@ -137,6 +210,9 @@ current public components, planned additions, and explicit limits.
 - An attempt runner that takes a public task through a native process,
   patch capture, and the trusted verifier to a schema-validated result and
   trace, with a provider-free fixture agent and a published failure taxonomy.
+- A Codex native adapter with a pinned version probe, a user-supplied
+  ChatGPT sign-in, Codex's own command sandbox, and contract tests driven by
+  a deterministic stand-in for the `codex` executable.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;

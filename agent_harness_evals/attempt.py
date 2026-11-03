@@ -26,7 +26,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from agent_harness_evals.fixture_agent import BEHAVIORS
 from agent_harness_evals.security import (
@@ -64,12 +64,14 @@ MESSAGE_LIMIT_CHARACTERS = 2000
 # Recorded paths per list; `excluded_count` always counts every excluded path.
 RECORDED_PATHS = 1000
 BUILD_PRODUCTS = frozenset({"__pycache__"})
-# The failure class of each way a native process can end short of completing.
-TERMINATION_CLASSES = {
-    "provider_failure": "transport",
-    "authentication_failure": "transport",
-    "agent_failure": "agent",
-    "deadline_timeout": "agent",
+# The failure class and code of each way a native process can end short of
+# completing; an adapter names infrastructure when its tool could not run at all.
+TERMINATION_FAILURES = {
+    "provider_failure": ("transport", "provider_failure"),
+    "authentication_failure": ("transport", "authentication_failure"),
+    "agent_failure": ("agent", "agent_failure"),
+    "deadline_timeout": ("agent", "deadline_timeout"),
+    "infrastructure_failure": ("infrastructure", "native_process_unavailable"),
 }
 UNAVAILABLE_USAGE = {"input_tokens": None, "output_tokens": None, "provider_reported": False,
                      "unavailable_fields": ["input_tokens", "output_tokens"]}
@@ -81,6 +83,50 @@ NEUTRAL_ATTRIBUTES = "* -text -filter -ident -working-tree-encoding !diff\n"
 HARNESS_STORAGE_ERRORS = frozenset({errno.ENOSPC, errno.EDQUOT, errno.EIO, errno.EROFS,
                                     errno.EMFILE, errno.ENFILE, errno.ENOMEM})
 _VERIFIER_CODES = {message: code for code, message in ERRORS.items()}
+
+
+class PreflightError(ValueError):
+    """A native arm cannot run here; the message names the setting, never a path or secret."""
+
+
+class NativeStream(Protocol):
+    """An adapter's reading of one native process's events, fed each as it arrives."""
+
+    def observe(self, event: Mapping[str, Any]) -> None: ...
+
+    def termination(self, native: Mapping[str, Any]) -> dict[str, Any]:
+        """``reason``, ``authenticated``, ``message``, and ``usage`` once the process stops.
+
+        ``authenticated`` is ``None`` when the stream showed neither a successful
+        nor a refused sign-in.
+
+        It may add ``resolved``: the ``model`` and ``reasoning`` the native tool
+        was observed to use, each ``None`` when unobserved; and ``secrets``:
+        credential values the tool holds at exit, such as a refreshed token,
+        which redaction removes as it removes the adapter's lease.
+        """
+        ...
+
+
+class NativeAdapter(Protocol):
+    """The seam between the runner and a native arm.
+
+    The runner gives the native process a private home and nothing of the
+    host's environment but ``PATH``; the adapter supplies what its tool needs
+    there, and leases the credential values that redaction must remove. The
+    home lasts until the stream's ``termination`` returns: the runner then
+    deletes it, before the candidate is captured or verified.
+    """
+
+    secrets: frozenset[str]
+
+    def arm(self) -> dict[str, Any]: ...
+
+    def command(self, task: PublicTask, workspace: Path) -> list[str]: ...
+
+    def environment(self, home: Path) -> dict[str, str]: ...
+
+    def stream(self, home: Path) -> NativeStream: ...
 
 
 class FixtureAdapter:
@@ -112,11 +158,11 @@ class FixtureAdapter:
             command += ["--patch", str(FIXTURE_PATCHES / task.task_id / f"{patch}.patch")]
         return command
 
-    def environment(self) -> dict[str, str]:
+    def environment(self, home: Path) -> dict[str, str]:
         """Settings the native process needs beyond the attempt's own; none for a fixture."""
         return {}
 
-    def stream(self) -> FixtureStream:
+    def stream(self, home: Path) -> FixtureStream:
         """A fresh reading of one native process's event stream."""
         return FixtureStream()
 
@@ -182,7 +228,7 @@ def check_limit_seconds(seconds: float) -> None:
             f"a limit must be more than 0 and at most {LIMIT_SECONDS_MAX} seconds")
 
 
-def run_attempt(task: PublicTask, adapter: FixtureAdapter, output_dir: Path, *,
+def run_attempt(task: PublicTask, adapter: NativeAdapter, output_dir: Path, *,
                 agent_seconds: float = 600, verifier_seconds: float = 60,
                 attempt: int = 1,
                 verifier: Callable[..., dict] = verify_candidate) -> AttemptRecord:
@@ -538,6 +584,7 @@ class _Attempt:
     admission: str = "unavailable"
     workspace_ready: bool = False
     usage: dict[str, Any] = field(default_factory=lambda: dict(UNAVAILABLE_USAGE))
+    resolved: dict[str, str | None] | None = None
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     deadline: datetime | None = None
     deadline_event: bool = False
@@ -638,6 +685,13 @@ class _Attempt:
                  "native": self.native, "capture": self.capture, "failures": self.failures}
         trace = self.write("trace.json", trace, "attempt-trace-v1.schema.json")
         paths = ["trace.json", "lifecycle.json", *filter(None, (report_path, candidate_path))]
+        resolved = self.resolved
+        if resolved is None:
+            # An arm that freezes its resolved model, as the fixture does, resolves
+            # its reasoning with it; any other arm resolves only what was observed.
+            frozen = arm["resolved_model"] is not None
+            resolved = {"model": arm["resolved_model"],
+                        "reasoning": arm["reasoning"] if frozen else None}
         finished = self.now()
         try:
             result = normalized_benchmark_result_v2(
@@ -648,10 +702,10 @@ class _Attempt:
                         "duration_ms": round((finished - self.started_at).total_seconds() * 1000)},
                 provenance={"harness": {"name": arm["harness"], "version": arm["version"]},
                             "requested_model": arm["requested_model"],
-                            "resolved_model": arm["resolved_model"], "provider": arm["provider"],
+                            "resolved_model": resolved["model"], "provider": arm["provider"],
                             "endpoint_host": arm["endpoint_host"], "protocol": arm["protocol"],
                             "requested_reasoning": arm["reasoning"],
-                            "resolved_reasoning": arm["reasoning"],
+                            "resolved_reasoning": resolved["reasoning"],
                             "artifacts": [{"kind": path, "path": path,
                                            "sha256": _file_sha256(self.directory / path)}
                                           for path in paths]},
@@ -663,31 +717,38 @@ class _Attempt:
         return AttemptRecord(directory=self.directory, result=result, trace=trace)
 
 
-def _run_agent(state: _Attempt, adapter: FixtureAdapter, task: PublicTask, staged: StagedTask,
+def _run_agent(state: _Attempt, adapter: NativeAdapter, task: PublicTask, staged: StagedTask,
                temporary: Path, agent_seconds: float) -> None:
     state.workspace_ready = True
     home = temporary / "home"
     for directory in (home, home / ".config", home / ".cache", home / ".local" / "share",
                       home / "tmp"):
         directory.mkdir(mode=0o700, parents=True)
-    # Nothing is inherited but the search path: no credential reaches the agent
-    # unless its adapter supplies it.
-    environment = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(home),
-                   "XDG_CONFIG_HOME": str(home / ".config"),
-                   "XDG_CACHE_HOME": str(home / ".cache"),
-                   "XDG_DATA_HOME": str(home / ".local" / "share"),
-                   "TMPDIR": str(home / "tmp"), "LANG": "C.UTF-8",
-                   **adapter.environment()}
     command = adapter.command(task, staged.workspace)
+    stream = adapter.stream(home)
+
+    def start() -> dict[str, Any]:
+        # Nothing is inherited but the search path: no credential reaches the
+        # agent unless its adapter supplies it.
+        environment = {"PATH": os.environ.get("PATH", os.defpath), "HOME": str(home),
+                       "XDG_CONFIG_HOME": str(home / ".config"),
+                       "XDG_CACHE_HOME": str(home / ".cache"),
+                       "XDG_DATA_HOME": str(home / ".local" / "share"),
+                       "TMPDIR": str(home / "tmp"), "LANG": "C.UTF-8",
+                       **adapter.environment(home)}
+        return run_native(command, prompt=task.statement, cwd=staged.workspace,
+                          env=environment, timeout=agent_seconds, on_event=stream.observe)
+
     started = state.now()
     state.deadline = started + timedelta(seconds=agent_seconds)
-    stream = adapter.stream()
     try:
-        native = state.phase("agent", lambda: run_native(
-            command, prompt=task.statement, cwd=staged.workspace, env=environment,
-            timeout=agent_seconds, on_event=stream.observe))
+        native = state.phase("agent", start)
     finally:
         state.stopped_at = state.now()
+    termination = None if native is None else stream.termination(native)
+    # The home holds what the adapter leased the agent, such as a credential.
+    # Once the stream has read it, it goes, before capture and verification.
+    shutil.rmtree(home, ignore_errors=True)
     if native is None:
         state.termination_reason = "infrastructure_failure"
         state.fail("infrastructure", "native_process_unavailable", "agent",
@@ -695,18 +756,20 @@ def _run_agent(state: _Attempt, adapter: FixtureAdapter, task: PublicTask, stage
         return
     state.native = native
     state.admission = "succeeded"
-    termination = stream.termination(native)
-    state.authentication = "succeeded" if termination["authenticated"] else "failed"
+    state.authentication = {True: "succeeded", False: "failed",
+                            None: "unavailable"}[termination["authenticated"]]
     state.usage = termination["usage"]
+    state.resolved = termination.get("resolved")
+    state.secrets |= frozenset(termination.get("secrets", ()))
     if native["timed_out"]:
         state.stopped_at = max(state.stopped_at, state.deadline)
         state.deadline_event = True
         termination = {**termination, "reason": "deadline_timeout",
                        "message": "the native process was stopped at its deadline"}
     state.termination_reason = termination["reason"]
-    kind = TERMINATION_CLASSES.get(termination["reason"])
-    if kind is not None:
-        state.fail(kind, termination["reason"], "agent",
+    failure = TERMINATION_FAILURES.get(termination["reason"])
+    if failure is not None:
+        state.fail(*failure, "agent",
                    termination["message"] or "the native process did not complete")
 
 

@@ -7,10 +7,13 @@ verifier, and record the result. The runner is
 `agent_harness_evals/attempt.py`. Its lifecycle evidence and result follow the
 private harness's prospective v2 outcome contract (`task_outcomes_v2.py`).
 
-This edition's only native agent is the provider-free fixture in
-`agent_harness_evals/fixture_agent.py`. It reads its prompt from stdin, writes
+The edition has two native agents. The provider-free fixture in
+`agent_harness_evals/fixture_agent.py` reads its prompt from stdin, writes
 JSON events to stdout, and applies a fixed patch or fails in a scripted way,
-with no model or provider calls. Native adapters for real agents are planned.
+with no model or provider calls. The [Codex adapter](#codex-adapter) runs
+OpenAI's Codex CLI against a provider with a user-supplied credential. Each
+arm's adapter tells the runner how to start its tool and how to read its
+events; adapters for OpenCode, Claude Code, and Pi are planned.
 
 ## Run an attempt
 
@@ -57,12 +60,16 @@ uv run --locked python -m scripts.validate_json --schema attempt-trace-v1 .ahe-r
 ```
 
 Every file passes through `security.py` before it is written: exact credential
-values the adapter leased and credential-shaped text are replaced with
-`[REDACTED]`, and a write that would still contain one fails. The native
+values the adapter leased, any the native tool holds when it exits (such as a
+token it refreshed during the attempt), and credential-shaped text are replaced
+with `[REDACTED]`, and a write that would still contain one fails. The native
 process starts with only `PATH`, `LANG`, and a private home and temporary
 directory in its environment, so no credential reaches it unless an adapter
-supplies one. A candidate patch is agent-written text, so `candidate.json`
-holds its redacted copy; its `sha256` and `bytes` name the exact patch scored.
+supplies one. That home, with anything the adapter placed in it, is deleted
+once the process exits and its adapter has read it, before the candidate is
+captured or verified. A candidate patch is agent-written text, so
+`candidate.json` holds its redacted copy; its `sha256` and `bytes` name the
+exact patch scored.
 
 The trace keeps the first MiB of the native process's stdout and of its
 stderr, and the arrival of its first 10,000 JSON events, each marked when cut
@@ -78,6 +85,14 @@ task file), and the limits. The result's `manifest_digest` is the SHA-256 of
 the manifest's canonical JSON, so two attempts with the same arm, task, and
 limits share it. The fixture's provenance names no model or provider:
 `provider` is `none` and `protocol` is `provider-free-fixture`.
+
+The manifest's arm records what the arm requests. What the native tool
+resolved is observed during the attempt, so it is recorded in the result's
+provenance: `resolved_model` and `resolved_reasoning` are what the adapter saw
+the tool use, or `null` when it saw nothing. An arm that fixes its resolved
+model in the manifest, as the fixture does with `none`, records that model and
+its requested reasoning. A resolved model that differs from the requested one
+is recorded as it is; it is not a failure.
 
 `purpose` is always `operational_qualification`. An attempt shows that the
 execution and scoring path works for an arm and a task. It is not a
@@ -120,9 +135,9 @@ in, and a short `message`. The class says whose failure it was:
 | --- | --- | --- | --- |
 | `transport` | `provider_failure`, `authentication_failure` | The agent's exchange with its model provider failed | `unknown`, outside the capability denominator |
 | `agent` | `agent_failure` | The native process ended without completing | Scored on what it left in the workspace |
-| `agent` | `deadline_timeout`, `candidate_oversized` | The agent overran its deadline, or left files or a patch over the capture limits | `failed`, score 0; a deadline timeout without observed agent activity is `unknown` |
+| `agent` | `deadline_timeout`, `candidate_oversized` | The agent overran its deadline, or left files or a patch over the capture limits | `failed`, score 0; a deadline timeout without observed agent activity, or before the adapter saw a successful sign-in, is `unknown` |
 | `verifier` | `candidate_patch_rejected`, `verifier_timed_out`, `verifier_report_unavailable`, `verifier_unavailable` | The trusted verifier gave no verdict | `unknown`, outside the capability denominator |
-| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture | `unknown`, outside the capability denominator |
+| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration | `unknown`, outside the capability denominator |
 
 The result's outcome dimensions carry the same facts in the v2 vocabulary:
 `termination.reason` names transport, agent, and infrastructure failures,
@@ -144,6 +159,76 @@ seconds), or NaN is refused with `ValueError` before anything runs
 or is written; the command line reports a bad `--agent-seconds` as a usage
 error.
 
+## Codex adapter
+
+`agent_harness_evals/codex_adapter.py` ports the private harness's Codex
+adapter. Its arm, `codex-gpt-5.6-sol`, is Codex 0.144.0 with model
+`gpt-5.6-sol` at `high` reasoning, provider `openai`, endpoint host
+`chatgpt.com`, and protocol `openai-responses`. README's
+[Run a Codex attempt](../README.md#run-a-codex-attempt) gives the installation
+and sign-in.
+
+**Preflight.** Before an attempt, `codex --version` must print
+`codex-cli 0.144.0`. The probe runs in an empty private home with only `PATH`
+inherited, so no Codex settings of the host take part. The credential must be
+a Codex `auth.json` holding a ChatGPT sign-in and no API key. Every token in
+it is leased for redaction. A failed preflight stops the command with a usage
+error before anything runs or is written; its message names the setting, not
+the path or the value.
+
+**Request.** The adapter writes the arm into a private `CODEX_HOME` inside the
+attempt's home: `config.toml` sets the model and reasoning, pins the provider
+to `https://chatgpt.com/backend-api/codex` over the Responses API, never asks
+for approval, and keeps the sign-in in `auth.json` rather than a keyring, and
+`auth.json` is a mode-0600 copy of the credential. The command is
+`codex exec --json --strict-config --sandbox workspace-write
+--skip-git-repo-check --cd <workspace> -`, with the task statement on stdin;
+`--strict-config` makes Codex refuse a setting it does not know. The copy is
+deleted with the attempt's home when Codex exits. The native process gets only
+the runner's environment and `CODEX_HOME`, and the verifier none of it.
+
+**Events.** Codex writes one JSON event per line: `thread.started` opens the
+session, and the turn ends `turn.completed`, with its token usage, or
+`turn.failed`, with an error. `error` events report retries. The adapter
+reads them into the failure taxonomy:
+
+| Codex ends with | Termination | Class |
+| --- | --- | --- |
+| No `thread.started`: it never opened a session | `infrastructure_failure` | `infrastructure` (`native_process_unavailable`) |
+| A completed turn and exit status 0 | `completed` | none |
+| A failed turn naming a rejected sign-in (401, 403, unauthorized, an expired or unrefreshable token) | `authentication_failure` | `transport` |
+| A failed turn naming a failed provider exchange (429 or 5xx, a retry limit, a usage or rate limit, a disconnected stream, a connection failure or timeout) | `provider_failure` | `transport` |
+| Anything else: another failed turn, or an exit without a completed turn | `agent_failure` | `agent` |
+
+The wording matched is Codex's own; a failure Codex words another way is
+recorded as the agent's. The lifecycle records the sign-in as `succeeded` only
+once the provider has answered (an item or a completed turn), as `failed` when
+the sign-in is refused, and otherwise as `unavailable`. A deadline timeout
+before any answer is therefore `unknown`, not a zero. The result's `usage`
+holds the input and output tokens Codex reported for its completed turn.
+Codex's events do not name the model a session used; the adapter reads `model`
+and `reasoning_effort` from Codex's own thread record in
+`CODEX_HOME/state_*.sqlite` into the result's `resolved_model` and
+`resolved_reasoning`.
+
+**Sandbox.** The Codex process itself runs on the host as the current user
+and calls the provider. Every command it runs for the model goes through
+Codex's `workspace-write` sandbox, configured to let those commands write
+only the workspace and the attempt's temporary directory (`/tmp` is
+excluded) and to give them no network access. The adapter chooses that
+sandbox and does not verify it: it is Codex's own, its support depends on the
+host's operating system, and where Codex cannot set it up the commands fail
+and the attempt records whatever Codex then reports. What the sandbox leaves
+to the user is reading: the commands can read anything the user can,
+including this checkout's trusted tests and the leased `auth.json`, whose
+values redaction then removes from every file. Run the edition in a
+container, virtual machine, or separate account when an agent must not see
+those.
+
+The private harness's research integration, its other Codex arms, its
+tool-inventory admission, and its container sandbox are not part of the
+edition.
+
 ## Limits
 
 The runner starts the native process directly on the host as the current user,
@@ -151,5 +236,7 @@ in its own process session, whose process group is killed at the deadline; a
 process that leaves that group survives it. That is safe for the fixture,
 whose behavior is fixed. A real agent with shell access could read or change
 anything that user can, including the public task's trusted tests in this
-checkout; native adapters must supply their own sandbox. Native usage is
-recorded as unavailable for the fixture.
+checkout, so a native adapter must supply its own sandbox. The Codex
+adapter's sandbox confines writes and network but not reads, as
+[described above](#codex-adapter). Native usage is recorded as unavailable
+for the fixture.
