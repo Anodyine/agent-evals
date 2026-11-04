@@ -39,7 +39,7 @@ class PortableConfig:
 _INSTALL_ADAPTERS = ("codex", "opencode", "claude-code", "pi")
 _ADAPTERS = ("fixture", *_INSTALL_ADAPTERS)
 # Adapters that take a user-supplied credential file.
-_CREDENTIAL_ADAPTERS = ("codex",)
+_CREDENTIAL_ADAPTERS = ("codex", "opencode")
 _SECTIONS = {
     "paths": {"task_source", "output_dir"},
     "run": {"adapter"},

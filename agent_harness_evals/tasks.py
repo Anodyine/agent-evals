@@ -135,14 +135,16 @@ def _configured_adapter(parser: argparse.ArgumentParser,
     if behavior is not None:
         parser.error(f"--fixture selects the fixture agent, but {config.name('adapter')} "
                      f"is {config.adapter}")
-    if config.adapter != "codex":
+    if config.adapter == "codex":
+        from agent_harness_evals.codex_adapter import preflight_codex as preflight
+    elif config.adapter == "opencode":
+        from agent_harness_evals.opencode_adapter import preflight_opencode as preflight
+    else:
         parser.error(f"{config.name('adapter')} {config.adapter} has no adapter "
                      "in this edition yet")
-    from agent_harness_evals.codex_adapter import preflight_codex
-
     try:
-        return preflight_codex(config.install_paths.get("codex"),
-                               config.credential_paths.get("codex"))
+        return preflight(config.install_paths.get(config.adapter),
+                         config.credential_paths.get(config.adapter))
     except PreflightError as exc:
         parser.error(str(exc))
 

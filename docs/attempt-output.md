@@ -7,13 +7,15 @@ verifier, and record the result. The runner is
 `agent_harness_evals/attempt.py`. Its lifecycle evidence and result follow the
 private harness's prospective v2 outcome contract (`task_outcomes_v2.py`).
 
-The edition has two native agents. The provider-free fixture in
+The edition has three native agents. The provider-free fixture in
 `agent_harness_evals/fixture_agent.py` reads its prompt from stdin, writes
 JSON events to stdout, and applies a fixed patch or fails in a scripted way,
 with no model or provider calls. The [Codex adapter](#codex-adapter) runs
-OpenAI's Codex CLI against a provider with a user-supplied credential. Each
-arm's adapter tells the runner how to start its tool and how to read its
-events; adapters for OpenCode, Claude Code, and Pi are planned.
+OpenAI's Codex CLI, and the [OpenCode adapter](#opencode-adapter) runs the
+OpenCode CLI, against a provider with a user-supplied credential. Each arm's
+adapter tells the runner how to start its tool, given the attempt's workspace
+and private home, and how to read its events; adapters for Claude Code and Pi
+are planned.
 
 ## Run an attempt
 
@@ -138,7 +140,7 @@ in, and a short `message`. The class says whose failure it was:
 | `agent` | `agent_failure` | The native process ended without completing | Scored on what it left in the workspace |
 | `agent` | `deadline_timeout`, `candidate_oversized` | The agent overran its deadline, or left files or a patch over the capture limits | `failed`, score 0; a deadline timeout without observed agent activity, or before the adapter saw a successful sign-in, is `unknown` |
 | `verifier` | `candidate_patch_rejected`, `verifier_timed_out`, `verifier_report_unavailable`, `verifier_unavailable` | The trusted verifier gave no verdict | `unknown`, outside the capability denominator |
-| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration | `unknown`, outside the capability denominator |
+| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration, or OpenCode that fails before its model answers | `unknown`, outside the capability denominator |
 
 The result's outcome dimensions carry the same facts in the v2 vocabulary:
 `termination.reason` names transport, agent, and infrastructure failures,
@@ -230,6 +232,104 @@ The private harness's research integration, its other Codex arms, its
 tool-inventory admission, and its container sandbox are not part of the
 edition.
 
+## OpenCode adapter
+
+`agent_harness_evals/opencode_adapter.py` ports the private harness's
+OpenCode adapter and its ChatGPT profile. Its arm, `opencode-gpt-5.6-sol`, is
+OpenCode 1.18.28 with model `gpt-5.6-sol` at `high` reasoning, provider
+`openai`, endpoint host `chatgpt.com`, and protocol `openai-responses`.
+README's [Run an OpenCode attempt](../README.md#run-an-opencode-attempt)
+gives the installation and sign-in.
+
+**Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an
+attempt, `opencode --version`, run in the sandbox described below, must print
+`1.18.28`; the probe runs in an empty private home with only `PATH`
+inherited, so it checks the sandbox too, and no OpenCode settings of the host
+take part. The credential must be an OpenCode `auth.json` holding an `oauth`
+(ChatGPT) sign-in for `openai` whose access token has not expired. Every
+token, key, and account ID in the file, for any provider, is leased for
+redaction. A failed preflight stops the command with a usage error before
+anything runs or is written; its message names the setting, not the path or
+the value.
+
+**Request.** The adapter writes the arm into the attempt's home:
+`opencode.json` enables only the `openai` provider, declares the arm's model
+with a 32768-token output limit and its `high` variant, gives the `build`
+agent 30 model rounds, allows every tool without asking except reaching
+outside the workspace and repeating a call in a loop, and turns off plugins
+the user would add, MCP servers, language servers, formatters, instruction
+files, sharing, updates, and compaction. Environment settings point OpenCode
+at that file and at a session database in the home, and stop it reading the
+workspace's own configuration, fetching model lists, updating itself, or
+loading external skills. `auth.json` is a mode-0600 copy of the `openai`
+sign-in alone, with its refresh token left out, as the private profile leases
+it: a refresh would replace the user's own refresh token. OpenCode's own
+ChatGPT sign-in, a plugin it ships, sends the requests to ChatGPT's Codex
+endpoint; the adapter does not observe that route. The command is `opencode
+run --format json --model openai/gpt-5.6-sol --variant high --agent build
+--title opencode-gpt-5.6-sol --dir <workspace>`, in the sandbox, with the task
+statement on stdin. The copy is deleted with the attempt's home when OpenCode
+exits. The native process gets only the runner's environment and these
+settings, and the verifier none of it.
+
+**Events.** OpenCode writes one JSON event per line, each naming its session.
+A model round is a `step_start` and a `step_finish`, which carries the round's
+token counts and why it ended; `text`, `reasoning`, and `tool_use` events
+report its parts. An `error` event ends the session's work. The adapter reads
+them into the failure taxonomy:
+
+| OpenCode ends with | Termination | Class |
+| --- | --- | --- |
+| An `error` naming a rejected sign-in (`ProviderAuthError`, HTTP 401 or 403, or a failed token refresh) | `authentication_failure` | `transport` |
+| An `error` naming a failed provider exchange (HTTP 429 or 5xx, a retryable error, a usage or rate limit, a connection failure or timeout) | `provider_failure` | `transport` |
+| Any other `error`, or no events, before the model answered | `infrastructure_failure` | `infrastructure` (`native_process_unavailable`) |
+| A final `step_finish` that stopped (`stop` or `end-turn`), no `error`, and exit status 0 | `completed` | none |
+| Anything else: another `error`, or an exit without a final stop | `agent_failure` | `agent` |
+
+The wording matched is OpenCode's own; an error OpenCode words another way is
+recorded as the agent's once the model has answered. The lifecycle records the
+sign-in as `succeeded` only once the provider has answered (any model round or
+part), as `failed` when the sign-in is refused, and otherwise as
+`unavailable`; a deadline timeout before any answer is therefore `unknown`,
+not a zero. The result's `usage` sums every round's tokens: input with the
+cached tokens OpenCode read and wrote, and output with the reasoning, since
+OpenCode reports each apart. A round without one of those counts leaves that
+total unavailable. OpenCode's events do not name the model; the adapter reads
+`modelID` and `variant` from the session's assistant messages in OpenCode's
+own database in the home, and records them as `resolved_model` and
+`resolved_reasoning` only when every message names the same one.
+
+**Sandbox.** OpenCode has no sandbox of its own, so the adapter runs it, and
+so every command it runs, in bubblewrap: the host's file system is mounted
+read-only, except the workspace and the attempt's home, with a fresh `/tmp`,
+`/dev`, and `/proc`. `/run`, where the host's services listen, is replaced by
+an empty directory, so a command cannot ask a service there, such as the
+user's service manager through a session bus kept there, to start a process
+outside the sandbox. Two things are kept there. When `/etc/resolv.conf` links
+into `/run`, directly or through a linked directory such as `/var/run`, the
+resolver configuration is kept with each link it takes there. A directory on
+the search path that lies under `/run`, by the same links, is kept read-only
+unless it holds a socket, pipe, or directory. OpenCode and its commands run in
+a new PID namespace that ends with bubblewrap, so the deadline stops every
+process they start inside it, and in a new session, without the terminal. The
+network is shared with the host, since OpenCode itself must reach the
+provider, so the commands it runs have network access too, including to
+services on abstract Unix sockets, such as an X server's, and on sockets
+outside `/run`. Nor are reads confined: OpenCode and its commands can read
+anything the user can, including this checkout's trusted tests and the user's
+own credential file, whose values redaction then removes from every file.
+Together these leave a way out: a reachable service that acts as the user,
+such as an SSH server on the host that accepts a key the user can read, can
+run a command outside the sandbox, where neither the write confinement nor the
+deadline applies. Run the edition in a container, virtual machine, or separate
+account when an agent must not see those files or reach those services.
+Bubblewrap needs Linux and unprivileged user namespaces; where it cannot set
+up the sandbox, preflight fails.
+
+The private harness's research integration, its other OpenCode profiles, its
+transport observer, its session export, and its container sandbox are not
+part of the edition.
+
 ## Limits
 
 The runner starts the native process directly on the host as the current user,
@@ -239,5 +339,7 @@ whose behavior is fixed. A real agent with shell access could read or change
 anything that user can, including the public task's trusted tests in this
 checkout, so a native adapter must supply its own sandbox. The Codex
 adapter's sandbox confines writes and network but not reads, as
-[described above](#codex-adapter). Native usage is recorded as unavailable
-for the fixture.
+[described above](#codex-adapter); the OpenCode adapter's confines writes,
+unless a service it can reach acts for it, but not reads or network, as
+[described above](#opencode-adapter). Native usage
+is recorded as unavailable for the fixture.

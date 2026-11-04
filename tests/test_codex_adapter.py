@@ -145,7 +145,7 @@ def test_the_command_runs_codex_exec_in_its_workspace_write_sandbox(tmp_path):
     adapter, _ = _adapter(tmp_path)
     workspace = tmp_path / "workspace"
 
-    assert adapter.command(TASK, workspace) == [
+    assert adapter.command(TASK, workspace, tmp_path / "home") == [
         str(adapter.executable), "exec", "--json", "--strict-config",
         "--sandbox", "workspace-write", "--skip-git-repo-check", "--cd", str(workspace), "-"]
 

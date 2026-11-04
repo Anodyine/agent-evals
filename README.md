@@ -45,12 +45,13 @@ The configuration loader accepts the following settings:
 | --- | --- | --- |
 | `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
 | `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
-| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm for the attempt runner; also accepts `opencode`, `claude-code`, `pi` for adapters still planned |
+| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm and `opencode` the OpenCode arm for the attempt runner; also accepts `claude-code`, `pi` for adapters still planned |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
 | `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
 | `install.pi` | `AHE_PI_BIN` | Optional executable path |
 | `credentials.codex` | `AHE_CODEX_CREDENTIALS` | Optional path to a Codex `auth.json`; it must be a regular file that group and others cannot access |
+| `credentials.opencode` | `AHE_OPENCODE_CREDENTIALS` | Optional path to an OpenCode `auth.json`; it must be a regular file that group and others cannot access |
 | `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
 | `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
 
@@ -59,7 +60,8 @@ environment variables. An empty environment variable counts as unset. An
 application may also pass explicit overrides to `load_config`, keyed
 `task_source`, `output_dir`, `adapter`, `research_enabled`,
 `research_endpoint`, `install_<adapter>` (such as `install_claude_code`), or
-`credentials_codex`, with paths as strings or path objects; precedence is
+`credentials_<adapter>` (`credentials_codex` or `credentials_opencode`), with
+paths as strings or path objects; precedence is
 defaults, TOML, environment, then explicit overrides. An unknown section or
 setting is rejected without naming it; an unknown setting's message names its
 section.
@@ -69,9 +71,9 @@ No message echoes a supplied path or URL. Adapter choice, install paths, and
 credentials are machine settings, separate from frozen experimental arm and
 corpus identity. The toy runner accepts only `fixture`. The attempt runner
 reads `run.adapter`, the install paths, and the credentials when given
-`--config` (see [Run a Codex attempt](#run-a-codex-attempt)). The OpenCode,
-Claude Code, and Pi adapters and the optional research implementation are
-planned.
+`--config` (see [Run a Codex attempt](#run-a-codex-attempt) and
+[Run an OpenCode attempt](#run-an-opencode-attempt)). The Claude Code and Pi
+adapters and the optional research implementation are planned.
 
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
@@ -198,6 +200,86 @@ not stop the run. See
 [the Codex adapter](docs/attempt-output.md#codex-adapter) for what an attempt
 records.
 
+## Run an OpenCode attempt
+
+The OpenCode adapter runs the OpenCode CLI as the native agent, through the
+same stage, capture, and trusted verifier as the fixture. Its arm is the
+private harness's OpenCode profile, `opencode-gpt-5.6-sol`: OpenCode 1.18.28
+with model `gpt-5.6-sol` at `high` reasoning, signed in with a ChatGPT account
+through OpenCode's own sign-in. A run calls OpenAI with your account and uses
+its quota. The edition's tests drive the adapter with a stand-in for
+`opencode` and never call a provider. An attempt is operational
+qualification, not a comparative benchmark result.
+
+OpenCode runs on your host as you and has no sandbox of its own, so the
+adapter runs it in [bubblewrap](https://github.com/containers/bubblewrap),
+which works on Linux only. There OpenCode and every command it runs can write
+only the workspace, the attempt's private home, and a fresh `/tmp`, and the
+services listening under `/run`, such as your session's bus on most hosts,
+are hidden from them. They can still read whatever you can, including this
+checkout's trusted tests and your SSH keys, and they share your network, which
+OpenCode needs to reach the provider. So a service that acts as you and that
+they can still reach, such as an SSH server on this host, an X server, or a
+socket outside `/run`, can run a command for them outside the sandbox, where
+neither its write limit nor the deadline applies. Run the edition in a
+container, virtual machine, or separate account when that matters; see
+[the runner's limits](docs/attempt-output.md#limits).
+
+Install bubblewrap from your distribution (the package is usually named
+`bubblewrap`); it needs unprivileged user namespaces, which most distributions
+allow. Then install the pinned OpenCode from the official `opencode-ai` npm
+package (this needs Node.js and npm), into its own prefix so it leaves any
+other OpenCode alone:
+
+```sh
+bwrap --version
+npm install --prefix "$HOME/.ahe-opencode-cli" opencode-ai@1.18.28
+export AHE_OPENCODE_BIN="$HOME/.ahe-opencode-cli/node_modules/.bin/opencode"
+"$AHE_OPENCODE_BIN" --version
+```
+
+The last command prints `1.18.28`, the version preflight requires. The
+package's install script puts the native binary for your platform in place,
+so install without `--ignore-scripts`. Without `install.opencode` or
+`AHE_OPENCODE_BIN`, the adapter uses the `opencode` on your search path; it
+always uses the `bwrap` on your search path.
+
+Sign in once into a data directory kept for this edition, apart from your own
+OpenCode settings. The browser method opens a browser for the ChatGPT
+sign-in; use `--method "ChatGPT Pro/Plus (headless)"` on a host without one:
+
+```sh
+mkdir -p -m 700 "$HOME/.ahe-opencode"
+XDG_DATA_HOME="$HOME/.ahe-opencode" "$AHE_OPENCODE_BIN" auth login --provider openai --method "ChatGPT Pro/Plus (browser)"
+export AHE_OPENCODE_CREDENTIALS="$HOME/.ahe-opencode/opencode/auth.json"
+```
+
+This writes your sign-in tokens to `$HOME/.ahe-opencode/opencode/auth.json`;
+nothing in the checkout holds a credential. Only a ChatGPT sign-in for
+`openai` is accepted, and its access token must not have expired. An attempt
+gets a copy of the sign-in without its refresh token: OpenCode replaces the
+refresh token when it uses it, which would stop your own copy from signing
+in. When preflight reports an expired sign-in, run the sign-in again; an
+access token that expires during an attempt is recorded as an authentication
+failure. Then select the arm, check it, and run it:
+
+```sh
+cp config.example.toml config.toml
+export AHE_ADAPTER=opencode AHE_OUTPUT_DIR=.ahe-results/attempts
+uv sync --locked
+uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
+```
+
+`preflight` prints the arm's ID, harness, and version once `opencode
+--version`, run in its sandbox, reports 1.18.28 and the credential is an
+unexpired ChatGPT sign-in; it calls no provider. `run` preflights the same
+way, then prints the attempt summary. Instead of the environment variables,
+`config.toml` can set `run.adapter`, `install.opencode`, and
+`credentials.opencode`; the output directory works as described for Codex
+above. See [the OpenCode adapter](docs/attempt-output.md#opencode-adapter) for
+what an attempt records.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
@@ -213,6 +295,9 @@ current public components, planned additions, and explicit limits.
 - A Codex native adapter with a pinned version probe, a user-supplied
   ChatGPT sign-in, Codex's own command sandbox, and contract tests driven by
   a deterministic stand-in for the `codex` executable.
+- An OpenCode native adapter with a pinned version probe, a user-supplied
+  ChatGPT sign-in, a bubblewrap sandbox, and contract tests driven by a
+  deterministic stand-in for the `opencode` executable.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;

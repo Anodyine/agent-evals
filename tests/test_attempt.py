@@ -452,7 +452,7 @@ def test_an_agent_past_its_deadline_scores_zero(tmp_path):
 
 def test_a_native_process_that_cannot_start_is_infrastructure(tmp_path):
     class Missing(FixtureAdapter):
-        def command(self, task, workspace):
+        def command(self, task, workspace, home):
             return [str(tmp_path / "no-such-agent")]
 
     record = run_attempt(TASK, Missing("correct"), tmp_path / "results")
@@ -616,7 +616,7 @@ class _Scripted(FixtureAdapter):
         super().__init__("unchanged")
         self.program = program
 
-    def command(self, task, workspace):
+    def command(self, task, workspace, home):
         return [sys.executable, "-I", "-c", self.program]
 
 
@@ -705,3 +705,22 @@ def test_reading_the_stream_keeps_no_more_than_how_it_ended():
     assert len(vars(stream)) <= 4 and all(
         not isinstance(value, (set, list, dict)) for value in vars(stream).values())
     assert len(stream.termination({"exit_status": 1})["message"]) <= 2000
+
+
+def test_the_command_is_built_for_the_home_the_process_gets(tmp_path):
+    """An adapter that sandboxes its tool must know which home to leave writable."""
+    homes = {}
+
+    class Recording(FixtureAdapter):
+        def command(self, task, workspace, home):
+            homes["command"] = home
+            return super().command(task, workspace, home)
+
+        def environment(self, home):
+            homes["environment"] = home
+            return super().environment(home)
+
+    record = run_attempt(TASK, Recording("correct"), tmp_path / "results")
+
+    assert homes["command"] == homes["environment"]
+    assert record.result["outcome_dimensions"]["primary_task_outcome"]["score"] == 1

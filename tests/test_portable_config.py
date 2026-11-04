@@ -445,3 +445,18 @@ def test_credentials_are_kept_only_for_adapters_that_take_them(tmp_path):
 
     with pytest.raises(ConfigError, match="credentials contains unsupported settings"):
         load_config(config_path, environ={})
+
+
+def test_an_opencode_credential_is_a_user_setting_with_its_own_variable(tmp_path):
+    config_path, _ = _credential_config(tmp_path)
+    config_path.write_text(config_path.read_text().replace(
+        '[credentials]\ncodex = "codex-auth.json"\n', ""), encoding="utf-8")
+    credential = tmp_path / "opencode-auth.json"
+    credential.write_text("{}", encoding="utf-8")
+    credential.chmod(0o600)
+
+    config = load_config(config_path, environ={"AHE_OPENCODE_CREDENTIALS": credential.name})
+
+    assert config.credential_paths == {"opencode": credential}
+    assert config.name("credentials_opencode") == (
+        "credentials.opencode (from AHE_OPENCODE_CREDENTIALS)")

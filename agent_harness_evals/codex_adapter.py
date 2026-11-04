@@ -129,7 +129,7 @@ class CodexAdapter:
                 "provider": "openai", "endpoint_host": urlsplit(BASE_URL).hostname,
                 "protocol": "openai-responses", "reasoning": REASONING}
 
-    def command(self, task: PublicTask, workspace: Path) -> list[str]:
+    def command(self, task: PublicTask, workspace: Path, home: Path) -> list[str]:
         """Noninteractive Codex in the workspace; the prompt arrives on stdin.
 
         Every command Codex runs is confined by its ``workspace-write`` sandbox.

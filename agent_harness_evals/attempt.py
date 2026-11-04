@@ -114,15 +114,17 @@ class NativeAdapter(Protocol):
     The runner gives the native process a private home and nothing of the
     host's environment but ``PATH``; the adapter supplies what its tool needs
     there, and leases the credential values that redaction must remove. The
-    home lasts until the stream's ``termination`` returns: the runner then
-    deletes it, before the candidate is captured or verified.
+    command is built for that home, so an adapter that sandboxes its tool can
+    leave the home and the workspace writable. The home lasts until the
+    stream's ``termination`` returns: the runner then deletes it, before the
+    candidate is captured or verified.
     """
 
     secrets: frozenset[str]
 
     def arm(self) -> dict[str, Any]: ...
 
-    def command(self, task: PublicTask, workspace: Path) -> list[str]: ...
+    def command(self, task: PublicTask, workspace: Path, home: Path) -> list[str]: ...
 
     def environment(self, home: Path) -> dict[str, str]: ...
 
@@ -149,7 +151,7 @@ class FixtureAdapter:
                 "provider": "none", "endpoint_host": "localhost",
                 "protocol": "provider-free-fixture", "reasoning": "none"}
 
-    def command(self, task: PublicTask, workspace: Path) -> list[str]:
+    def command(self, task: PublicTask, workspace: Path, home: Path) -> list[str]:
         command = [sys.executable, "-I", str(Path(__file__).with_name("fixture_agent.py")),
                    "--behavior", self.behavior]
         patch = {"correct": "correct", "leak": "correct",
@@ -724,7 +726,7 @@ def _run_agent(state: _Attempt, adapter: NativeAdapter, task: PublicTask, staged
     for directory in (home, home / ".config", home / ".cache", home / ".local" / "share",
                       home / "tmp"):
         directory.mkdir(mode=0o700, parents=True)
-    command = adapter.command(task, staged.workspace)
+    command = adapter.command(task, staged.workspace, home)
     stream = adapter.stream(home)
 
     def start() -> dict[str, Any]:
