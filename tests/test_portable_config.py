@@ -441,7 +441,7 @@ def test_a_missing_credential_file_is_rejected_by_setting(tmp_path):
 
 def test_credentials_are_kept_only_for_adapters_that_take_them(tmp_path):
     config_path, _ = _credential_config(tmp_path)
-    config_path.write_text(config_path.read_text() + 'pi = "codex-auth.json"\n')
+    config_path.write_text(config_path.read_text() + 'fixture = "codex-auth.json"\n')
 
     with pytest.raises(ConfigError, match="credentials contains unsupported settings"):
         load_config(config_path, environ={})
@@ -478,3 +478,19 @@ def test_a_claude_code_credential_is_a_user_setting_with_its_own_variable(tmp_pa
     assert config.credential_paths == {"claude-code": tmp_path / "other-claude.json"}
     assert config.name("credentials_claude_code") == (
         "credentials.claude-code (from AHE_CLAUDE_CODE_CREDENTIALS)")
+
+
+def test_a_pi_credential_is_a_user_setting_with_its_own_variable(tmp_path):
+    config_path, _ = _credential_config(tmp_path)
+    config_path.write_text(config_path.read_text().replace(
+        '[credentials]\ncodex = "codex-auth.json"\n', '[credentials]\npi = "pi-auth.json"\n'),
+        encoding="utf-8")
+    for name in ("pi-auth.json", "other-pi-auth.json"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+        (tmp_path / name).chmod(0o600)
+
+    assert load_config(config_path, environ={}).credential_paths == {
+        "pi": tmp_path / "pi-auth.json"}
+    config = load_config(config_path, environ={"AHE_PI_CREDENTIALS": "other-pi-auth.json"})
+    assert config.credential_paths == {"pi": tmp_path / "other-pi-auth.json"}
+    assert config.name("credentials_pi") == "credentials.pi (from AHE_PI_CREDENTIALS)"

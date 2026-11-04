@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_harness_evals.attempt import MESSAGE_LIMIT_CHARACTERS, PreflightError
-from agent_harness_evals.opencode_adapter import sandboxed
+from agent_harness_evals.bubblewrap import sandboxed
 from agent_harness_evals.task_source import PublicTask
 
 CLAUDE_CODE_VERSION = "2.1.292"

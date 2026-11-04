@@ -141,9 +141,11 @@ def _configured_adapter(parser: argparse.ArgumentParser,
         from agent_harness_evals.opencode_adapter import preflight_opencode as preflight
     elif config.adapter == "claude-code":
         from agent_harness_evals.claude_code_adapter import preflight_claude_code as preflight
+    elif config.adapter == "pi":
+        from agent_harness_evals.pi_adapter import preflight_pi as preflight
     else:
         parser.error(f"{config.name('adapter')} {config.adapter} has no adapter "
-                     "in this edition yet")
+                     "in this edition")
     try:
         return preflight(config.install_paths.get(config.adapter),
                          config.credential_paths.get(config.adapter))

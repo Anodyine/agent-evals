@@ -2,9 +2,9 @@
 
 No test calls a model or provider: `claude_code_standin.py` plays Claude Code
 2.1.292's version line and stream-json events from a named scenario. Most tests
-run it through the pass-through stand-in for `bwrap` that the OpenCode tests
-use; the tests at the end that check the sandbox itself use the host's
-bubblewrap, and are skipped without it.
+run it through the pass-through stand-in for `bwrap` from `bwrap_helpers`; the
+tests at the end that check the sandbox itself use the host's bubblewrap, and
+are skipped without it.
 """
 
 import json
@@ -16,13 +16,13 @@ from pathlib import Path
 
 import pytest
 
-from agent_harness_evals import opencode_adapter
+from agent_harness_evals import bubblewrap
 from agent_harness_evals.attempt import PreflightError, run_attempt
 from agent_harness_evals.claude_code_adapter import CLAUDE_CODE_VERSION, preflight_claude_code
 from agent_harness_evals.task_source import load_task
 from agent_harness_evals.task_verifier import verify_candidate
 from scripts.validate_json import SCHEMAS, validate
-from tests.test_opencode_adapter import (  # noqa: F401  (outside_tmp is a fixture)
+from tests.bwrap_helpers import (  # noqa: F401  (outside_tmp is a fixture)
     BWRAP,
     _bwrap,
     _executable,
@@ -189,7 +189,7 @@ def test_the_command_runs_claude_in_bubblewrap_with_only_its_workspace_and_home_
     adapter, _ = _preflight(tmp_path)
     workspace, home = tmp_path / "workspace", tmp_path / "home"
     (tmp_path / "resolv.conf").write_text("nameserver 192.0.2.53\n")
-    monkeypatch.setattr(opencode_adapter, "RESOLVER", tmp_path / "resolv.conf")
+    monkeypatch.setattr(bubblewrap, "RESOLVER", tmp_path / "resolv.conf")
     monkeypatch.setenv("PATH", os.pathsep.join(["/usr/local/bin", "/usr/bin", "/bin"]))
 
     assert adapter.command(TASK, workspace, home) == [

@@ -45,7 +45,7 @@ The configuration loader accepts the following settings:
 | --- | --- | --- |
 | `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
 | `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
-| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm, `opencode` the OpenCode arm, and `claude-code` the Claude Code arm for the attempt runner; also accepts `pi` for an adapter still planned |
+| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm, `opencode` the OpenCode arm, `claude-code` the Claude Code arm, and `pi` the Pi arm for the attempt runner |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
 | `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
@@ -53,6 +53,7 @@ The configuration loader accepts the following settings:
 | `credentials.codex` | `AHE_CODEX_CREDENTIALS` | Optional path to a Codex `auth.json`; it must be a regular file that group and others cannot access |
 | `credentials.opencode` | `AHE_OPENCODE_CREDENTIALS` | Optional path to an OpenCode `auth.json`; it must be a regular file that group and others cannot access |
 | `credentials.claude-code` | `AHE_CLAUDE_CODE_CREDENTIALS` | Optional path to a Claude Code `.credentials.json`; it must be a regular file that group and others cannot access |
+| `credentials.pi` | `AHE_PI_CREDENTIALS` | Optional path to a Pi `auth.json`; it must be a regular file that group and others cannot access |
 | `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
 | `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
 
@@ -61,8 +62,8 @@ environment variables. An empty environment variable counts as unset. An
 application may also pass explicit overrides to `load_config`, keyed
 `task_source`, `output_dir`, `adapter`, `research_enabled`,
 `research_endpoint`, `install_<adapter>` (such as `install_claude_code`), or
-`credentials_<adapter>` (`credentials_codex`, `credentials_opencode`, or
-`credentials_claude_code`), with
+`credentials_<adapter>` (`credentials_codex`, `credentials_opencode`,
+`credentials_claude_code`, or `credentials_pi`), with
 paths as strings or path objects; precedence is
 defaults, TOML, environment, then explicit overrides. An unknown section or
 setting is rejected without naming it; an unknown setting's message names its
@@ -74,9 +75,10 @@ credentials are machine settings, separate from frozen experimental arm and
 corpus identity. The toy runner accepts only `fixture`. The attempt runner
 reads `run.adapter`, the install paths, and the credentials when given
 `--config` (see [Run a Codex attempt](#run-a-codex-attempt),
-[Run an OpenCode attempt](#run-an-opencode-attempt), and
-[Run a Claude Code attempt](#run-a-claude-code-attempt)). The Pi adapter and
-the optional research implementation are planned.
+[Run an OpenCode attempt](#run-an-opencode-attempt),
+[Run a Claude Code attempt](#run-a-claude-code-attempt), and
+[Run a Pi attempt](#run-a-pi-attempt)). The optional research implementation
+is planned.
 
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
@@ -364,6 +366,85 @@ then prints the attempt summary. Instead of the environment variables,
 above. See [the Claude Code adapter](docs/attempt-output.md#claude-code-adapter)
 for what an attempt records.
 
+## Run a Pi attempt
+
+The Pi adapter runs the Pi coding agent CLI as the native agent, through the
+same stage, capture, and trusted verifier as the fixture. Its arm is the
+private harness's standard Pi arm, `pi-standard`: Pi 0.85.0 with model
+`gpt-5.6-sol` at `high` thinking, signed in with a ChatGPT account through
+Pi's own sign-in, and without the private arm's research tools. A run calls
+OpenAI with your account and uses its quota; Pi's ChatGPT sign-in needs a
+ChatGPT Plus or Pro subscription. The edition's tests drive the adapter with
+a stand-in for `pi` and never call a provider. An attempt is operational
+qualification, not a comparative benchmark result.
+
+Pi runs on your host as you and has no sandbox of its own, so the adapter
+runs it in the same [bubblewrap](https://github.com/containers/bubblewrap)
+sandbox as OpenCode and Claude Code, which works on Linux only. It confines
+Pi as it confines them: Pi and every command it runs can write only the
+workspace, the attempt's private home, and a fresh `/tmp`, and the services
+under `/run` are hidden from them. They can still read whatever you can and
+share your network, so a service that acts as you and that they can still
+reach can run a command for them outside the sandbox; see
+[Run an OpenCode attempt](#run-an-opencode-attempt) and
+[the runner's limits](docs/attempt-output.md#limits).
+
+Install bubblewrap as described for OpenCode. Pi 0.85.0 needs Node.js 22.19
+or newer, and its `pi` command runs the `node` on your search path. Install
+the pinned Pi from the official `@earendil-works/pi-coding-agent` npm package
+into its own prefix, so it leaves any other Pi alone:
+
+```sh
+bwrap --version
+node --version
+npm install --prefix "$HOME/.ahe-pi-cli" @earendil-works/pi-coding-agent@0.85.0
+export AHE_PI_BIN="$HOME/.ahe-pi-cli/node_modules/.bin/pi"
+"$AHE_PI_BIN" --version
+```
+
+The last command prints `0.85.0`, the version preflight requires. Without
+`install.pi` or `AHE_PI_BIN`, the adapter uses the `pi` on your search path;
+it always uses the `bwrap` on your search path.
+
+Sign in once into a Pi directory kept for this edition, apart from your own
+Pi settings. Pi signs in from its interactive mode: start it, enter `/login`,
+choose ChatGPT Plus/Pro (Codex), and finish the sign-in in your browser. On a
+host without a browser, paste the final redirect URL into Pi's prompt instead.
+Then enter `/quit`:
+
+```sh
+mkdir -p -m 700 "$HOME/.ahe-pi"
+PI_CODING_AGENT_DIR="$HOME/.ahe-pi" "$AHE_PI_BIN"
+export AHE_PI_CREDENTIALS="$HOME/.ahe-pi/auth.json"
+```
+
+This writes your sign-in tokens to `$HOME/.ahe-pi/auth.json`; nothing in the
+checkout holds a credential. The file must hold the ChatGPT sign-in for
+`openai-codex` alone, since Pi would use any other sign-in it found there, so
+sign in to nothing else in that directory. Its access token must not have
+expired. An attempt gets a copy of the sign-in without its refresh token: Pi
+replaces the refresh token when it uses it, which would stop your own copy
+from signing in. When preflight reports an expired sign-in, sign in again; an
+access token that expires during an attempt is recorded as an authentication
+failure. Then select the arm, check it, and run it:
+
+```sh
+cp config.example.toml config.toml
+export AHE_ADAPTER=pi AHE_OUTPUT_DIR=.ahe-results/attempts
+uv sync --locked
+uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
+```
+
+`preflight` prints the arm's ID, harness, and version once `pi --version`,
+run in its sandbox, reports 0.85.0 and the credential is an unexpired ChatGPT
+sign-in; it calls no provider. `run` preflights the same way, then prints the
+attempt summary. Instead of the environment variables, `config.toml` can set
+`run.adapter`, `install.pi`, and `credentials.pi`; the output directory works
+as described for Codex above. See [the Pi adapter](docs/attempt-output.md#pi-adapter)
+for what an attempt records, including why the adapter runs Pi in its JSON
+event mode where the private arm uses RPC mode.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
@@ -385,6 +466,9 @@ current public components, planned additions, and explicit limits.
 - A Claude Code native adapter with a pinned version probe, a user-supplied
   Claude subscription sign-in, the same bubblewrap sandbox, and contract tests
   driven by a deterministic stand-in for the `claude` executable.
+- A Pi native adapter with a pinned version probe, a user-supplied ChatGPT
+  sign-in, the same bubblewrap sandbox, and contract tests driven by a
+  deterministic stand-in for the `pi` executable.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;

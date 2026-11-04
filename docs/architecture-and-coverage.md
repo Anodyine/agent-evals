@@ -30,7 +30,9 @@ sign-in; its contract tests use a deterministic stand-in for `codex`.
 An OpenCode adapter runs the OpenCode CLI the same way, in a bubblewrap
 sandbox, with its own stand-in for `opencode`. A Claude Code adapter runs
 Anthropic's Claude Code CLI in the same sandbox, with a user-supplied Claude
-subscription sign-in and a stand-in for `claude`.
+subscription sign-in and a stand-in for `claude`. A Pi adapter runs the Pi
+coding agent CLI in the same sandbox, with a user-supplied ChatGPT sign-in
+and a stand-in for `pi`.
 It also contains a reference-only task index and an attributed source patch
 for an experimental Codex runtime. The task index does not supply runnable
 task inputs. The patch does not supply a built binary.
@@ -41,8 +43,8 @@ task inputs. The patch does not supply a built binary.
 | --- | --- | --- |
 | Task source | Distributable public task with a separate trusted verifier | One public task; scoring contains the candidate by process, not by operating system sandbox |
 | Configuration | Validated TOML, environment, and explicit overrides for task source, output, adapter, install paths, credentials, and optional research | The toy consumes the path and output settings; the attempt runner takes its paths as arguments and reads the adapter, install paths, and credentials from `--config`; research integration is still planned |
-| Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | Native agents run on the host as the current user: the fixture without a sandbox, Codex with its own sandbox confining the writes and network of the commands it runs but not their reads, and OpenCode and Claude Code each in the same bubblewrap sandbox, confining their writes, short of a reachable service acting as the user, but not their reads or network; every attempt is operational qualification, not a comparative result |
-| Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | Codex, OpenCode, and Claude Code are published: each with a pinned version probe, a stand-in fixture, and a user-supplied sign-in, ChatGPT for Codex and OpenCode and a Claude subscription for Claude Code; their live runs are the user's, and OpenCode and Claude Code need Linux with bubblewrap. Pi is not included yet |
+| Runner | Attempt lifecycle, capture, independent scoring and explicit failure records | Native agents run on the host as the current user: the fixture without a sandbox, Codex with its own sandbox confining the writes and network of the commands it runs but not their reads, and OpenCode, Claude Code, and Pi each in the same bubblewrap sandbox, confining their writes, short of a reachable service acting as the user, but not their reads or network; every attempt is operational qualification, not a comparative result |
+| Native adapters | Codex, OpenCode, Claude Code and Pi with deterministic fixtures | All four are published: each with a pinned version probe, a stand-in fixture, and a user-supplied sign-in, ChatGPT for Codex, OpenCode, and Pi and a Claude subscription for Claude Code; their live runs are the user's, and OpenCode, Claude Code, and Pi need Linux with bubblewrap. Pi runs in its JSON event mode rather than the private arm's RPC mode |
 | Optional research | Public interface with a disabled or fixture implementation | No external research service ships with the edition |
 | Verification | Schemas and representative contract tests | Full clean-clone and live acceptance remain pending |
 

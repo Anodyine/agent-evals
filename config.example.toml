@@ -17,13 +17,15 @@ adapter = "fixture"
 
 # Optional credential files. A Codex arm needs the auth.json written by
 # `codex login`, an OpenCode arm the auth.json written by
-# `opencode auth login`, and a Claude Code arm the .credentials.json written by
-# `claude auth login`; group and others must have no access to any of them
-# (mode 0600 does this), and none is ever copied into results.
+# `opencode auth login`, a Claude Code arm the .credentials.json written by
+# `claude auth login`, and a Pi arm the auth.json written by Pi's `/login`;
+# group and others must have no access to any of them (mode 0600 does this),
+# and none is ever copied into results.
 # [credentials]
 # codex = "/path/to/codex/auth.json"
 # opencode = "/path/to/opencode/auth.json"
 # claude-code = "/path/to/claude/.credentials.json"
+# pi = "/path/to/pi/auth.json"
 
 [research]
 enabled = false

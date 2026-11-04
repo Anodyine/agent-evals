@@ -489,16 +489,6 @@ def test_a_fixture_behavior_is_refused_for_a_native_arm(tmp_path, capsys):
     assert "--fixture" in error
 
 
-def test_an_adapter_not_yet_in_this_edition_is_a_usage_error(tmp_path, capsys):
-    config = _config(tmp_path)
-    config.write_text(config.read_text().replace('adapter = "codex"', 'adapter = "pi"'))
-
-    code, _, error = _main(["preflight", "--config", str(config)], capsys)
-
-    assert code == 2
-    assert "run.adapter" in error
-
-
 # Authentication is a fact only once the provider answered or refused.
 
 @pytest.mark.parametrize(("events", "exit_status", "authenticated"), [

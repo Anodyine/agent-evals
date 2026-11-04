@@ -7,16 +7,16 @@ verifier, and record the result. The runner is
 `agent_harness_evals/attempt.py`. Its lifecycle evidence and result follow the
 private harness's prospective v2 outcome contract (`task_outcomes_v2.py`).
 
-The edition has four native agents. The provider-free fixture in
+The edition has five native agents. The provider-free fixture in
 `agent_harness_evals/fixture_agent.py` reads its prompt from stdin, writes
 JSON events to stdout, and applies a fixed patch or fails in a scripted way,
 with no model or provider calls. The [Codex adapter](#codex-adapter) runs
 OpenAI's Codex CLI, the [OpenCode adapter](#opencode-adapter) runs the
-OpenCode CLI, and the [Claude Code adapter](#claude-code-adapter) runs
-Anthropic's Claude Code CLI, against a provider with a user-supplied
-credential. Each arm's adapter tells the runner how to start its tool, given
-the attempt's workspace and private home, and how to read its events; an
-adapter for Pi is planned.
+OpenCode CLI, the [Claude Code adapter](#claude-code-adapter) runs
+Anthropic's Claude Code CLI, and the [Pi adapter](#pi-adapter) runs the Pi
+coding agent CLI, against a provider with a user-supplied credential. Each
+arm's adapter tells the runner how to start its tool, given the attempt's
+workspace and private home, and how to read its events.
 
 ## Run an attempt
 
@@ -141,7 +141,7 @@ in, and a short `message`. The class says whose failure it was:
 | `agent` | `agent_failure` | The native process ended without completing | Scored on what it left in the workspace |
 | `agent` | `deadline_timeout`, `candidate_oversized` | The agent overran its deadline, or left files or a patch over the capture limits | `failed`, score 0; a deadline timeout without observed agent activity, or before the adapter saw a successful sign-in, is `unknown` |
 | `verifier` | `candidate_patch_rejected`, `verifier_timed_out`, `verifier_report_unavailable`, `verifier_unavailable` | The trusted verifier gave no verdict | `unknown`, outside the capability denominator |
-| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration, or OpenCode or Claude Code that fails before its model answers | `unknown`, outside the capability denominator |
+| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration, or OpenCode, Claude Code, or Pi that fails before its model answers | `unknown`, outside the capability denominator |
 
 The result's outcome dimensions carry the same facts in the v2 vocabulary:
 `termination.reason` names transport, agent, and infrastructure failures,
@@ -301,7 +301,8 @@ own database in the home, and records them as `resolved_model` and
 `resolved_reasoning` only when every message names the same one.
 
 **Sandbox.** OpenCode has no sandbox of its own, so the adapter runs it, and
-so every command it runs, in bubblewrap: the host's file system is mounted
+so every command it runs, in bubblewrap, as built by
+`agent_harness_evals/bubblewrap.py`: the host's file system is mounted
 read-only, except the workspace and the attempt's home, with a fresh `/tmp`,
 `/dev`, and `/proc`. `/run`, where the host's services listen, is replaced by
 an empty directory, so a command cannot ask a service there, such as the
@@ -440,6 +441,122 @@ identity, the version Claude Code reports in its events, and quiescence), its
 hiding of a task's Claude customization, its long-lived token
 delivery, and its container sandbox are not part of the edition.
 
+## Pi adapter
+
+`agent_harness_evals/pi_adapter.py` ports the private harness's standard Pi
+adapter and its arm. Its arm, `pi-standard`, is Pi 0.85.0 (the
+`@earendil-works/pi-coding-agent` package) with model `gpt-5.6-sol` through
+Pi's `openai-codex` provider at `high` thinking, provider `openai`, endpoint
+host `chatgpt.com`, and protocol `openai-responses`. README's
+[Run a Pi attempt](../README.md#run-a-pi-attempt) gives the installation and
+sign-in.
+
+**Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an
+attempt, `pi --version`, run in the sandbox described below, must print
+`0.85.0`; the probe runs in an empty private home and Pi directory with only
+`PATH` inherited, so it checks the sandbox too, and no Pi settings of the host
+take part. Pi is a Node.js program, so `node` must be on the search path as
+well. The credential must be a Pi `auth.json` holding only an `oauth`
+(ChatGPT) sign-in for `openai-codex`, with a refresh-token field and an access
+token that has not expired: Pi uses any sign-in it holds, so the file holds
+the arm's alone, as the private arm's does. Every string value in the file but
+the sign-in's kind is leased for redaction. A failed preflight stops the
+command with a usage error before anything runs or is written; its message
+names the setting, not the path or the value.
+
+**Request.** The adapter points `PI_CODING_AGENT_DIR` at a private directory
+in the attempt's home and writes only `auth.json` there: a mode-0600 copy of
+the sign-in with its refresh token left empty. Pi refreshes an expired access
+token, and a refresh would replace the user's own refresh token. With nothing
+else in that directory, none of the user's Pi settings, extensions, skills,
+prompt templates, context files, or trust decisions take part. The command is
+`pi --provider openai-codex --model gpt-5.6-sol --thinking high --mode json
+--print --session-dir <home>/.pi/sessions --no-extensions --no-skills
+--no-prompt-templates --no-themes --tools read,bash,edit,write,grep,find,ls
+--offline`, in the sandbox, in the workspace, with the task statement on
+stdin. `--offline` stops only the network requests Pi makes at startup, such
+as its update check, not the session's requests to the provider. This is the
+private arm's launch recipe with three differences. It has no research
+extension or research tools. It runs in Pi's JSON event mode, with `--print`,
+where the private arm uses RPC mode. It has no `--session-id`, which the
+private arm sets to its trial ID, since the session directory holds this
+attempt's session alone. The private harness sends the prompt as an RPC
+command through a supervisor that keeps Pi's input open until the run settles;
+in RPC mode Pi stops as soon as its input closes. The public runner writes the
+prompt on stdin and closes it, and in JSON event mode Pi reads the prompt from
+stdin, streams the same session events, and exits once the run settles. As in
+the private arm, Pi still reads an `AGENTS.md` or `CLAUDE.md` from the
+workspace and the directories above it, and loads no project-local `.pi`
+settings or resources without a saved trust decision, which the fresh Pi
+directory holds none of. The bundled task carries no such file. The copy of
+the sign-in is deleted with the attempt's home when Pi exits. The native
+process gets only the runner's environment and `PI_CODING_AGENT_DIR`, and the
+verifier none of it.
+
+**Events.** Pi writes one JSON event per line. A `session` header opens the
+stream; `agent_start`, turn, message, and tool events follow. Each model round
+ends with an assistant `message_end` that carries the round's token counts and
+its stop reason: `stop`, `toolUse`, or `length` when the provider answered, and
+`error` or `aborted` when the round failed, with an `errorMessage`. Pi retries
+a failure it takes for transient, such as a rate limit, an overloaded
+provider, HTTP 5xx, or a network failure, up to three times, each in a new run
+that `agent_start` opens. `agent_settled` says no retry or continuation is
+left. Pi exits with status 0 whether or not its last round failed, so the
+adapter reads how the session ended from the events:
+
+| Pi ends with | Termination | Class |
+| --- | --- | --- |
+| A settled run whose last round stopped (`stop`), and exit status 0 | `completed` | none |
+| A last round that failed, worded as a rejected sign-in, such as an expired or invalid token, a failed OAuth refresh, or HTTP 401 or 403 | `authentication_failure` | `transport` |
+| A last round that failed, worded as a failed provider exchange, such as a usage or rate limit, an overloaded provider, HTTP 429 or 5xx, or a connection failure or timeout | `provider_failure` | `transport` |
+| Any other failure, or no events, before the model answered | `infrastructure_failure` | `infrastructure` (`native_process_unavailable`) |
+| Anything else: a last round that stopped at the output limit (`length`) or failed otherwise, or an exit before the run settled | `agent_failure` | `agent` |
+
+Pi names no HTTP status, so only the wording decides: the provider's own
+message, or Pi's. A failure worded another way is recorded as the agent's once
+the model has answered. An access token that expires during an attempt
+fails as a refresh with the empty refresh token, an authentication failure.
+The lifecycle records the sign-in as `succeeded` only once the provider has
+answered (a round that stopped on its own), as `failed` when the sign-in is
+refused, and otherwise as `unavailable`; a deadline timeout before any answer
+is therefore `unknown`, not a zero. The result's `usage` sums every round's
+tokens: input with the cached tokens the provider read and wrote, since Pi
+reports each apart, and output as Pi reports it, reasoning included. A round
+without one of those counts leaves that total unavailable, and a session the
+model never answered records no usage. Pi's events name only the model Pi
+requested, never one the provider reports. The adapter reads the model
+(`model_change`, for `openai-codex`) and the thinking level
+(`thinking_level_change`) that Pi set from its session file in the home. It
+records them as `resolved_model` and `resolved_reasoning` only when the
+attempt's one session file names exactly one of each. So `resolved_model` is
+the model Pi resolved the arm's to, not one the provider confirmed. The agent
+can write the home, so the adapter reads its files with limits after Pi
+exits. It reads the session file and `auth.json` only as regular files, not
+through a link or from a pipe or device. It reads at most 64 MiB of the
+session file, ignoring any line over 64 KiB, and at most 1 MiB of
+`auth.json`. Past a limit, nothing is resolved and only the lease is
+redacted.
+
+**Sandbox.** Pi has no sandbox of its own: its tools and every command it runs
+act with the user's permissions. So the adapter runs Pi itself in the same
+bubblewrap sandbox as [OpenCode](#opencode-adapter), built by the same
+function in `agent_harness_evals/bubblewrap.py`. The workspace, the attempt's
+home, and a fresh `/tmp` are the only writable places, `/run` is hidden as
+described there, and a new PID namespace lets the deadline stop every process
+started inside it. The sandbox leaves the same things open: the network,
+which Pi must use to reach the provider; every file the user can read,
+including this checkout's trusted tests and the user's own credential file,
+whose values redaction removes from every attempt file; and the way out
+through a reachable service that acts as the user. Run the edition in a
+container, virtual machine, or separate account when an agent must not see
+those files or reach those services.
+
+The private harness's research extension and research tools, its RPC
+supervisor and capture bound, its candidate exporter, its admission evidence
+(the tool inventory, the effective prompt and context files, the resolved
+route, and quiescence), and its container sandbox are not part of the
+edition.
+
 ## Limits
 
 The runner starts the native process directly on the host as the current user,
@@ -451,6 +568,7 @@ checkout, so a native adapter must supply its own sandbox. The Codex
 adapter's sandbox confines writes and network but not reads, as
 [described above](#codex-adapter); the OpenCode adapter's confines writes,
 unless a service it can reach acts for it, but not reads or network, as
-[described above](#opencode-adapter), and the Claude Code adapter's is the
-same sandbox, as [described above](#claude-code-adapter). Native usage
+[described above](#opencode-adapter), and the Claude Code and Pi adapters'
+are the same sandbox, as described for [Claude Code](#claude-code-adapter)
+and [Pi](#pi-adapter). Native usage
 is recorded as unavailable for the fixture.
