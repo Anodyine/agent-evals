@@ -7,15 +7,16 @@ verifier, and record the result. The runner is
 `agent_harness_evals/attempt.py`. Its lifecycle evidence and result follow the
 private harness's prospective v2 outcome contract (`task_outcomes_v2.py`).
 
-The edition has three native agents. The provider-free fixture in
+The edition has four native agents. The provider-free fixture in
 `agent_harness_evals/fixture_agent.py` reads its prompt from stdin, writes
 JSON events to stdout, and applies a fixed patch or fails in a scripted way,
 with no model or provider calls. The [Codex adapter](#codex-adapter) runs
-OpenAI's Codex CLI, and the [OpenCode adapter](#opencode-adapter) runs the
-OpenCode CLI, against a provider with a user-supplied credential. Each arm's
-adapter tells the runner how to start its tool, given the attempt's workspace
-and private home, and how to read its events; adapters for Claude Code and Pi
-are planned.
+OpenAI's Codex CLI, the [OpenCode adapter](#opencode-adapter) runs the
+OpenCode CLI, and the [Claude Code adapter](#claude-code-adapter) runs
+Anthropic's Claude Code CLI, against a provider with a user-supplied
+credential. Each arm's adapter tells the runner how to start its tool, given
+the attempt's workspace and private home, and how to read its events; an
+adapter for Pi is planned.
 
 ## Run an attempt
 
@@ -140,7 +141,7 @@ in, and a short `message`. The class says whose failure it was:
 | `agent` | `agent_failure` | The native process ended without completing | Scored on what it left in the workspace |
 | `agent` | `deadline_timeout`, `candidate_oversized` | The agent overran its deadline, or left files or a patch over the capture limits | `failed`, score 0; a deadline timeout without observed agent activity, or before the adapter saw a successful sign-in, is `unknown` |
 | `verifier` | `candidate_patch_rejected`, `verifier_timed_out`, `verifier_report_unavailable`, `verifier_unavailable` | The trusted verifier gave no verdict | `unknown`, outside the capability denominator |
-| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration, or OpenCode that fails before its model answers | `unknown`, outside the capability denominator |
+| `infrastructure` | `workspace_unavailable`, `native_process_unavailable`, `candidate_capture_failed` | The harness could not stage, start, or capture; `native_process_unavailable` also covers a native tool its adapter reports never started work, such as Codex that rejects its configuration, or OpenCode or Claude Code that fails before its model answers | `unknown`, outside the capability denominator |
 
 The result's outcome dimensions carry the same facts in the v2 vocabulary:
 `termination.reason` names transport, agent, and infrastructure failures,
@@ -330,6 +331,115 @@ The private harness's research integration, its other OpenCode profiles, its
 transport observer, its session export, and its container sandbox are not
 part of the edition.
 
+## Claude Code adapter
+
+`agent_harness_evals/claude_code_adapter.py` ports the private harness's
+Claude Code adapter and its current Claude Code arm. Its arm,
+`claude-code-claude-opus-5-5`, is Claude Code 2.1.292 with model
+`claude-opus-5-5` at `high` effort, provider `anthropic`, endpoint host
+`api.anthropic.com`, and protocol `anthropic-messages`. README's
+[Run a Claude Code attempt](../README.md#run-a-claude-code-attempt) gives the
+installation and sign-in.
+
+**Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an
+attempt, `claude --version`, run in the sandbox described below, must print
+`2.1.292 (Claude Code)`; the probe runs in an empty private home and
+configuration directory with only `PATH` inherited, so it checks the sandbox
+too, and no Claude Code settings of the host take part. The credential must be
+a Claude Code `.credentials.json` holding a Claude subscription sign-in
+(`claudeAiOauth`) with the `user:inference` scope, a refresh-token field, and
+an access token that has not expired. Every access token, refresh token, and
+client secret in the file, at any depth, is leased for redaction. A failed
+preflight stops the command with a usage error before anything runs or is
+written; its message names the setting, not the path or the value.
+
+**Request.** The adapter writes the arm into a private `CLAUDE_CONFIG_DIR`
+inside the attempt's home. `arm-settings.json` holds the private arm's
+settings: no automatic memory, a fixed list of tools denied (subagents, web
+search and fetch, skills, scheduling, worktrees, messaging, and others), and
+the plugins Claude Code ships turned off; `--tools` below limits the inventory
+itself.
+`.credentials.json` is a mode-0600 copy of the subscription sign-in alone,
+with its refresh token left empty, as the private arm leases it: the attempt
+can neither mint new tokens nor rotate the user's own. The environment adds
+the private arm's controls, which turn off updates, telemetry, error
+reporting, nonessential traffic, experimental betas, automatic memory,
+background tasks, agent teams, the packaged subagents, and deferred tool
+search, and bound shell commands' time and output. The command is the private
+arm's invocation without its research server: `claude --print --verbose
+--output-format stream-json --model claude-opus-5-5 --effort high --max-turns
+200 --permission-mode bypassPermissions --permission-prompts none
+--no-session-persistence --no-chrome --disable-slash-commands
+--setting-sources project --strict-mcp-config --settings
+<home>/.claude/arm-settings.json --tools
+Bash,Edit,Glob,Grep,NotebookEdit,Read,TaskCreate,TaskGet,TaskList,TaskStop,TaskUpdate,Write`,
+in the sandbox, in the workspace, with the task statement on stdin.
+`--strict-mcp-config` without a server list means no MCP server takes part.
+`--setting-sources project` keeps the private arm's discovery of the
+workspace's own `CLAUDE.md` and `.claude/` settings; the private harness hides
+a task's Claude settings, hooks, and MCP files for the attempt, and the edition
+does not, so a task that carries them changes what Claude Code runs, inside
+the sandbox. The bundled task carries none. The copy is deleted with the
+attempt's home when Claude Code exits. The native process gets only the
+runner's environment and these settings, and the verifier none of it.
+
+**Events.** Claude Code writes one JSON event per line, each naming its
+session. A `system` `init` event opens the session; `assistant` events are
+the model's answers and `user` events carry tool results. When a provider
+exchange fails, Claude Code ends the session with a synthetic assistant
+message, whose model is `<synthetic>` and whose `error` names the failure. A
+final `result` event closes the session, with its token usage, an `is_error`
+flag, and, after a failed exchange, an `api_error_status`. The adapter reads
+how the session ended from those events and the exit status:
+
+| Claude Code ends with | Termination | Class |
+| --- | --- | --- |
+| A last `result` of subtype `success` that is not an error, and exit status 0 | `completed` | none |
+| A rejected sign-in: an `authentication_failed` error, or HTTP 401 or 403 | `authentication_failure` | `transport` |
+| A failed provider exchange: a `rate_limit`, `server_error`, or `billing_error` error, or HTTP 429 or 5xx | `provider_failure` | `transport` |
+| Neither named, but worded as a rejected sign-in, such as "Not logged in" or an expired OAuth token | `authentication_failure` | `transport` |
+| Neither named, but worded as a failed provider exchange, such as a usage limit, an overloaded provider, or a connection failure or timeout | `provider_failure` | `transport` |
+| Any other failure, or no events, before the model answered | `infrastructure_failure` | `infrastructure` (`native_process_unavailable`) |
+| Anything else: an error result such as `error_max_turns`, or an exit without a final successful result | `agent_failure` | `agent` |
+
+The error names are Claude Code's own and the wording matched is its own; a
+failure Claude Code words another way is recorded as the agent's once the
+model has answered. The lifecycle records the sign-in as `succeeded` only once
+the provider has answered (an assistant message that is not synthetic), as
+`failed` when the sign-in is refused, and otherwise as `unavailable`; a
+deadline timeout before any answer is therefore `unknown`, not a zero. The
+result's `usage` comes from the final `result` event: input is the input
+tokens with the cached tokens Claude Code wrote and read, since it reports
+each apart, and output is the output tokens. A missing count leaves its total
+unavailable, and a session stopped before its result, or one the model never
+answered, records no usage. The model is read from the answers: the result's
+`resolved_model` is the model every non-synthetic assistant message names,
+and is left unresolved when they differ. `resolved_reasoning` is the effort
+the `init` event names; the releases checked around the pinned one name none
+there, so it is then unavailable.
+
+**Sandbox.** Claude Code has a sandbox of its own, but it confines only the
+shell commands Claude Code runs: its file tools write wherever the user can
+once permissions are bypassed, as the arm's invocation does, and its
+configuration is not part of the frozen arm. So the adapter runs Claude Code
+itself, and every command it runs, in the same bubblewrap sandbox as
+[OpenCode](#opencode-adapter), built by the same function: the workspace, the
+attempt's home, and a fresh `/tmp` are the only writable places, `/run` is
+hidden as described there, and a new PID namespace lets the deadline stop
+every process started inside it. The sandbox leaves the same things open: the
+network, which Claude Code must use to reach the provider; every file the
+user can read, including this checkout's trusted tests and the user's own
+credential file, whose values redaction removes from every attempt file; and
+the way out through a reachable service that acts as the user. Run the
+edition in a container, virtual machine, or separate account when an agent
+must not see those files or reach those services.
+
+The private harness's research integration and research tools, its earlier
+Claude Code arm, its native-evidence admission (checks of the tool inventory,
+identity, the version Claude Code reports in its events, and quiescence), its
+hiding of a task's Claude customization, its long-lived token
+delivery, and its container sandbox are not part of the edition.
+
 ## Limits
 
 The runner starts the native process directly on the host as the current user,
@@ -341,5 +451,6 @@ checkout, so a native adapter must supply its own sandbox. The Codex
 adapter's sandbox confines writes and network but not reads, as
 [described above](#codex-adapter); the OpenCode adapter's confines writes,
 unless a service it can reach acts for it, but not reads or network, as
-[described above](#opencode-adapter). Native usage
+[described above](#opencode-adapter), and the Claude Code adapter's is the
+same sandbox, as [described above](#claude-code-adapter). Native usage
 is recorded as unavailable for the fixture.

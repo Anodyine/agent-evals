@@ -45,13 +45,14 @@ The configuration loader accepts the following settings:
 | --- | --- | --- |
 | `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
 | `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
-| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm and `opencode` the OpenCode arm for the attempt runner; also accepts `claude-code`, `pi` for adapters still planned |
+| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm, `opencode` the OpenCode arm, and `claude-code` the Claude Code arm for the attempt runner; also accepts `pi` for an adapter still planned |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
 | `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
 | `install.pi` | `AHE_PI_BIN` | Optional executable path |
 | `credentials.codex` | `AHE_CODEX_CREDENTIALS` | Optional path to a Codex `auth.json`; it must be a regular file that group and others cannot access |
 | `credentials.opencode` | `AHE_OPENCODE_CREDENTIALS` | Optional path to an OpenCode `auth.json`; it must be a regular file that group and others cannot access |
+| `credentials.claude-code` | `AHE_CLAUDE_CODE_CREDENTIALS` | Optional path to a Claude Code `.credentials.json`; it must be a regular file that group and others cannot access |
 | `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
 | `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
 
@@ -60,7 +61,8 @@ environment variables. An empty environment variable counts as unset. An
 application may also pass explicit overrides to `load_config`, keyed
 `task_source`, `output_dir`, `adapter`, `research_enabled`,
 `research_endpoint`, `install_<adapter>` (such as `install_claude_code`), or
-`credentials_<adapter>` (`credentials_codex` or `credentials_opencode`), with
+`credentials_<adapter>` (`credentials_codex`, `credentials_opencode`, or
+`credentials_claude_code`), with
 paths as strings or path objects; precedence is
 defaults, TOML, environment, then explicit overrides. An unknown section or
 setting is rejected without naming it; an unknown setting's message names its
@@ -71,9 +73,10 @@ No message echoes a supplied path or URL. Adapter choice, install paths, and
 credentials are machine settings, separate from frozen experimental arm and
 corpus identity. The toy runner accepts only `fixture`. The attempt runner
 reads `run.adapter`, the install paths, and the credentials when given
-`--config` (see [Run a Codex attempt](#run-a-codex-attempt) and
-[Run an OpenCode attempt](#run-an-opencode-attempt)). The Claude Code and Pi
-adapters and the optional research implementation are planned.
+`--config` (see [Run a Codex attempt](#run-a-codex-attempt),
+[Run an OpenCode attempt](#run-an-opencode-attempt), and
+[Run a Claude Code attempt](#run-a-claude-code-attempt)). The Pi adapter and
+the optional research implementation are planned.
 
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
@@ -280,6 +283,87 @@ way, then prints the attempt summary. Instead of the environment variables,
 above. See [the OpenCode adapter](docs/attempt-output.md#opencode-adapter) for
 what an attempt records.
 
+## Run a Claude Code attempt
+
+The Claude Code adapter runs Anthropic's Claude Code CLI as the native agent,
+through the same stage, capture, and trusted verifier as the fixture. Its arm
+is the private harness's Claude Code arm, `claude-code-claude-opus-5-5`:
+Claude Code 2.1.292 with model `claude-opus-5-5` at `high` effort, signed in
+with a Claude subscription through Claude Code's own sign-in, and without the
+private arm's research tools. A run calls Anthropic with your account and uses
+your subscription's limits; whether the model is available depends on your
+plan. The edition's tests drive the adapter with a stand-in for `claude` and
+never call a provider. An attempt is operational qualification, not a
+comparative benchmark result.
+
+Claude Code runs on your host as you. Its own sandbox would confine only the
+shell commands it runs, not its file edits, so the adapter runs all of Claude
+Code in the same [bubblewrap](https://github.com/containers/bubblewrap)
+sandbox as OpenCode, which works on Linux only. It confines Claude Code as it
+confines OpenCode: Claude Code and every command it runs can write only the
+workspace, the attempt's private home, and a fresh `/tmp`, and the services
+under `/run` are hidden from them. They can still read whatever you can and
+share your network, so a service that acts as you and that they can still
+reach can run a command for them outside the sandbox; see
+[Run an OpenCode attempt](#run-an-opencode-attempt) and
+[the runner's limits](docs/attempt-output.md#limits).
+
+Install bubblewrap as described for OpenCode. Then install the pinned Claude
+Code from the official `@anthropic-ai/claude-code` npm package (this needs
+Node.js and npm), into its own prefix so it leaves any other Claude Code
+alone:
+
+```sh
+bwrap --version
+npm install --prefix "$HOME/.ahe-claude-cli" @anthropic-ai/claude-code@2.1.292
+export AHE_CLAUDE_CODE_BIN="$HOME/.ahe-claude-cli/node_modules/.bin/claude"
+"$AHE_CLAUDE_CODE_BIN" --version
+```
+
+The last command prints `2.1.292 (Claude Code)`, the version preflight
+requires. The package's install script puts the native binary for your
+platform in place, so install without `--ignore-scripts`. Without
+`install.claude-code` or `AHE_CLAUDE_CODE_BIN`, the adapter uses the `claude`
+on your search path; it always uses the `bwrap` on your search path.
+
+Sign in once into a configuration directory kept for this edition, apart from
+your own Claude Code settings. `auth login` opens a browser for the Claude
+subscription sign-in:
+
+```sh
+mkdir -p -m 700 "$HOME/.ahe-claude"
+CLAUDE_CONFIG_DIR="$HOME/.ahe-claude" "$AHE_CLAUDE_CODE_BIN" auth login
+export AHE_CLAUDE_CODE_CREDENTIALS="$HOME/.ahe-claude/.credentials.json"
+```
+
+On Linux this writes your sign-in tokens to
+`$HOME/.ahe-claude/.credentials.json`; nothing in the checkout holds a
+credential. Only a Claude subscription sign-in with the inference scope is
+accepted, not an Anthropic Console sign-in or an API key, and its access token
+must not have expired. An attempt gets a copy of the sign-in without its
+refresh token, as the private arm leases it, so an attempt can neither mint
+new tokens nor rotate the one your own copy relies on. When preflight reports
+an expired sign-in, run the sign-in again; an access token that expires during
+an attempt is recorded as an authentication failure. Then select the arm,
+check it, and run it:
+
+```sh
+cp config.example.toml config.toml
+export AHE_ADAPTER=claude-code AHE_OUTPUT_DIR=.ahe-results/attempts
+uv sync --locked
+uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
+```
+
+`preflight` prints the arm's ID, harness, and version once `claude --version`,
+run in its sandbox, reports 2.1.292 and the credential is an unexpired
+subscription sign-in; it calls no provider. `run` preflights the same way,
+then prints the attempt summary. Instead of the environment variables,
+`config.toml` can set `run.adapter`, `install.claude-code`, and
+`credentials.claude-code`; the output directory works as described for Codex
+above. See [the Claude Code adapter](docs/attempt-output.md#claude-code-adapter)
+for what an attempt records.
+
 ## What this edition contains
 
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
@@ -298,6 +382,9 @@ current public components, planned additions, and explicit limits.
 - An OpenCode native adapter with a pinned version probe, a user-supplied
   ChatGPT sign-in, a bubblewrap sandbox, and contract tests driven by a
   deterministic stand-in for the `opencode` executable.
+- A Claude Code native adapter with a pinned version probe, a user-supplied
+  Claude subscription sign-in, the same bubblewrap sandbox, and contract tests
+  driven by a deterministic stand-in for the `claude` executable.
 - Selected production source for native process recovery, evidence redaction,
   conformance normalization and task outcome records, with focused tests and
   JSON schemas. These modules are source examples from the private harness;

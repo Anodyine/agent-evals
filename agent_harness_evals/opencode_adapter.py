@@ -108,8 +108,8 @@ def sandboxed(sandbox: Path, writable: tuple[Path, ...], directory: Path,
     configuration or a search-path directory without a socket, pipe, or
     directory in it. The command and everything it starts share a new PID
     namespace, which ends when bubblewrap does, so stopping bubblewrap stops
-    them all. The network is the host's: OpenCode itself must reach its
-    provider.
+    them all. The network is the host's: the native tool itself must reach
+    its provider.
     """
     arguments = [str(sandbox), "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
                  "--tmpfs", "/tmp", "--tmpfs", str(SERVICES)]

@@ -460,3 +460,21 @@ def test_an_opencode_credential_is_a_user_setting_with_its_own_variable(tmp_path
     assert config.credential_paths == {"opencode": credential}
     assert config.name("credentials_opencode") == (
         "credentials.opencode (from AHE_OPENCODE_CREDENTIALS)")
+
+
+def test_a_claude_code_credential_is_a_user_setting_with_its_own_variable(tmp_path):
+    config_path, _ = _credential_config(tmp_path)
+    config_path.write_text(config_path.read_text().replace(
+        '[credentials]\ncodex = "codex-auth.json"\n', '[credentials]\nclaude-code = "claude.json"\n'),
+        encoding="utf-8")
+    for name in ("claude.json", "other-claude.json"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+        (tmp_path / name).chmod(0o600)
+
+    assert load_config(config_path, environ={}).credential_paths == {
+        "claude-code": tmp_path / "claude.json"}
+    config = load_config(config_path,
+                         environ={"AHE_CLAUDE_CODE_CREDENTIALS": "other-claude.json"})
+    assert config.credential_paths == {"claude-code": tmp_path / "other-claude.json"}
+    assert config.name("credentials_claude_code") == (
+        "credentials.claude-code (from AHE_CLAUDE_CODE_CREDENTIALS)")
