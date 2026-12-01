@@ -24,7 +24,7 @@ The toy can also read its paths from `config.toml` instead of its defaults:
 
 <!-- doc-check: configure expect='"submission": "correct"' expect='"score": 1' -->
 ```sh
-cp -n config.example.toml config.toml
+test -e config.toml || cp config.example.toml config.toml
 python3 -m toy_harness.run --config config.toml --submission correct
 ```
 
@@ -48,8 +48,11 @@ uv run --locked python -c 'from inspect_ai import eval as inspect_eval; from ins
 ```
 
 Inspect prints its progress, and the last line is `success 1`. If Docker
-isn't running or you can't use it, the command exits 1 and the last lines say
-why (for example `failed to connect to the docker API`). Inspect writes its
+isn't ready, the command exits 1 and the last lines say why:
+`unknown flag: --format` means Docker Compose is missing
+(`sudo apt-get install -y docker-compose-v2`), and
+`Cannot connect to the Docker daemon` or `permission denied` means Docker
+isn't running or you aren't in the `docker` group yet. Inspect writes its
 logs to `logs/`, which Git ignores.
 
 ## Optional research

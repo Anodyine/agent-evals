@@ -28,7 +28,8 @@ stand-in agent: no account, API key or Docker needed.
 - **Failures are classified, not just counted.** A provider outage isn't
   scored as the agent failing. The [attempt runner](agent_harness_evals/attempt.py)
   separates transport, agent, verifier and infrastructure failures and records
-  them in [schema-validated results](schemas/trial-result-v2.schema.json).
+  them in [schema-validated results](schemas/trial-result-v2.schema.json); the
+  [failure taxonomy](docs/attempt-output.md#failure-taxonomy) defines each class.
 
 **Where to start**
 
@@ -36,7 +37,7 @@ stand-in agent: no account, API key or Docker needed.
 | --- | --- |
 | 5 minutes | Run the [quickstart](#quickstart). |
 | 10 minutes | Read the [case study](docs/case-study.md): the design and its limits. |
-| 30 minutes | Read the [attempt runner](agent_harness_evals/attempt.py), the [trusted verifier](agent_harness_evals/task_verifier.py), an [adapter](agent_harness_evals/codex_adapter.py) and the [result schema](schemas/trial-result-v2.schema.json). |
+| 30 minutes | Read the [attempt runner](agent_harness_evals/attempt.py), the [trusted verifier](agent_harness_evals/task_verifier.py), an [adapter](agent_harness_evals/codex_adapter.py), the [result schema](schemas/trial-result-v2.schema.json) and the [failure taxonomy](docs/attempt-output.md#failure-taxonomy). |
 | A ChatGPT or Claude subscription | [Run a live agent](#run-a-live-agent) on the same task. |
 
 This is a source edition of a private research harness, published to show how
@@ -65,7 +66,8 @@ are untested. The live agents that use bubblewrap need Linux.
 **Disk and network.** The locked Python environment takes about 230 MB per
 checkout, and the four live agents' CLIs about 1.1 GB together. The first
 `uv sync` downloads dependencies from the public package index; later runs
-work offline. The test suite needs some free space in `/tmp`.
+work offline. The test suite keeps about 100 MB in `/tmp`. Docker and the
+Inspect example's Python image take a few hundred MB on the root filesystem.
 
 The commands below are for Ubuntu and Debian. Each tool's own instructions
 cover other systems.
@@ -162,21 +164,23 @@ These print `v22.19.0` or later and `10` or later.
 
 **Docker**, only for the [Inspect example](docs/examples.md#the-same-toy-in-inspect-ai)
 ([Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)).
-Ubuntu's `docker.io` package works. Add yourself to the `docker` group, then log
-out and back in:
+Ubuntu's `docker.io` package works, together with `docker-compose-v2`, which
+provides the `docker compose` command Inspect uses. Add yourself to the
+`docker` group, then log out and back in:
 
 <!-- doc-check: install-docker skip="installs a system package and changes groups with sudo" -->
 ```sh
-sudo apt-get install -y docker.io
+sudo apt-get install -y docker.io docker-compose-v2
 sudo usermod -aG docker "$USER"
 ```
 
 <!-- doc-check: check-docker skip="Docker is needed only for the Inspect example" -->
 ```sh
 docker run --rm hello-world
+docker compose version
 ```
 
-It prints `Hello from Docker!`.
+They print `Hello from Docker!` and a `Docker Compose version` line.
 
 ## Quickstart
 
@@ -192,13 +196,13 @@ cd agent-evals
 <!-- doc-check: quickstart expect='"arm_id": "fixture"' expect='"status": "passed"' expect='"score": 1' -->
 ```sh
 uv sync --locked
-cp -n config.example.toml config.toml
+test -e config.toml || cp config.example.toml config.toml
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
 ```
 
-`uv sync` installs the locked dependencies into `.venv`. `cp -n` copies the
-example configuration unless you already have a `config.toml`. `preflight`
+`uv sync` installs the locked dependencies into `.venv`. The `cp` line copies
+the example configuration unless you already have a `config.toml`. `preflight`
 checks your setup without calling any provider and prints which agent is
 selected:
 
@@ -272,7 +276,9 @@ uv run --locked python -m agent_harness_evals.tasks verify parse-duration-v1 can
 ```
 
 Until you edit it, the code fails the trusted tests. `.ahe-workspaces/` and
-`candidate.patch` are ignored by Git. [tasks/README.md](tasks/README.md)
+`candidate.patch` are ignored by Git. To start over, delete the workspace with
+`rm -rf .ahe-workspaces/parse-duration-v1` and stage it again: `stage` refuses
+a destination that already exists. [tasks/README.md](tasks/README.md)
 describes the task format, the verifier's contract and its limits.
 
 ### Other fixture behaviours
@@ -285,18 +291,28 @@ outcome is recorded:
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --fixture correct
 ```
 
-`--fixture` takes `correct` (the default), `visible-tests-only` and
-`unchanged` (both scored 0), `transport-error` (an `unknown` outcome with a
-`transport` failure, kept out of the score), `crash`, `hang` (use
-`--agent-seconds 2`), `leak` and `report-environment`.
+`--fixture` takes one of these, each run on the same task:
+
+| `--fixture` | What the stand-in agent does | Summary shows |
+| --- | --- | --- |
+| `correct` (the default) | Applies a correct fix | `passed`, score 1, no failures |
+| `visible-tests-only` | Weakens the visible tests only | `failed`, score 0 |
+| `unchanged` | Changes nothing | `failed`, score 0 |
+| `transport-error` | Reports a provider connection error and exits | `unknown`, no score, one `transport` failure: an outage isn't counted against the agent |
+| `crash` | Reports an agent error and exits 3 | `failed`, score 0, one `agent` failure |
+| `hang` (add `--agent-seconds 2`) | Never finishes, so the deadline stops it | `failed`, score 0, an `agent` failure with code `deadline_timeout` |
+| `leak` | Applies the correct fix while printing a fake API key | `passed`, score 1; the key appears only as `[REDACTED]` in `trace.json` |
+| `report-environment` | Lists the names of the environment variables it was given, and changes nothing | `failed`, score 0, no failures; the names in `trace.json` show what reaches an agent |
+
+Every fixture run exits 0: the exit code says the attempt was recorded, and
+the summary says how it was scored.
 [Attempt output](docs/attempt-output.md#failure-taxonomy) explains how each
 outcome and failure class is recorded.
 
 ## Run a live agent
 
-Each live agent uses the same commands as the quickstart, with four
-settings: which agent, where its pinned CLI is, its sign-in file, and a
-private directory for the results.
+Each live agent uses the same commands as the quickstart, with three more
+settings: which agent, where its pinned CLI is, and its sign-in file.
 [Run a live agent](docs/live-agents.md) has each agent's install and sign-in
 steps.
 
@@ -311,7 +327,7 @@ For Codex, after its install and sign-in, in the same shell:
 
 <!-- doc-check: live-codex skip="needs a ChatGPT sign-in and uses provider quota" -->
 ```sh
-export AHE_ADAPTER=codex AHE_OUTPUT_DIR=.ahe-results/attempts
+export AHE_ADAPTER=codex
 export AHE_CODEX_BIN="$HOME/.ahe-codex-cli/node_modules/.bin/codex"
 export AHE_CODEX_CREDENTIALS="$HOME/.ahe-codex/auth.json"
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
@@ -333,7 +349,8 @@ it can read. Use a virtual machine or a separate account when that matters
 uv run --locked pytest -q tests
 ```
 
-All tests pass. On a desktop the suite takes about two minutes. Without
+All tests pass. On a desktop the suite takes about two minutes; in a virtual
+machine without hardware virtualization it can take about 15. Without
 working bubblewrap, 8 sandbox tests are skipped, each with the reason
 `needs a usable bubblewrap (bwrap)`; check bubblewrap as shown in
 [Prerequisites](#prerequisites). The tests never call a provider: the
@@ -343,11 +360,13 @@ adapters are tested with stand-ins for each agent's CLI.
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
-| `python: command not found` | Ubuntu has only `python3`. | Use the commands as written here (`uv run --locked python …` or `python3`). |
+| `python: command not found` or `Command 'python' not found` | Ubuntu has only `python3`. | Use the commands as written here (`uv run --locked python …` or `python3`). |
 | `uv: command not found` right after installing uv | The current shell hasn't picked up `~/.local/bin`. | Run `. "$HOME/.local/bin/env"`, or open a new terminal. |
 | `bwrap: setting up uid map: Permission denied`, or preflight says `version probe in its sandbox exited with status 1` | Ubuntu 23.10+ blocks user namespaces for bubblewrap. | Add the AppArmor profile in [Prerequisites](#prerequisites). |
-| `npm install` of Pi fails, or Pi says it needs a newer Node | Ubuntu's `nodejs` is version 18. | Install Node 22 with nvm, as in [Prerequisites](#prerequisites). |
-| The Inspect example exits 1 with `failed to connect to the docker API` or `permission denied` | Docker isn't running, or you aren't in the `docker` group yet. | Install Docker, add yourself to the group, then log out and back in. |
+| `pi --version` crashes with `does not provide an export named 'globSync'` (npm only warned `EBADENGINE`) | Ubuntu's `nodejs` is version 18; Pi needs 22.19 or newer. | Install Node 22 with nvm, as in [Prerequisites](#prerequisites). |
+| The Inspect example exits 1 with `unknown flag: --format` | Docker Compose isn't installed; Ubuntu's `docker.io` doesn't include it. | `sudo apt-get install -y docker-compose-v2` |
+| The Inspect example exits 1 with `Cannot connect to the Docker daemon` or `permission denied while trying to connect to the docker API` | Docker isn't running, or you aren't in the `docker` group yet. | Install Docker as in [Prerequisites](#prerequisites), add yourself to the group, then log out and back in. |
+| Preflight says `version probe exited with status 127` | The agent's CLI runs `node`, which isn't on your search path in this shell. | Run `. "$HOME/.nvm/nvm.sh"`, or open a new terminal. |
 | Preflight says `a Codex arm needs credentials.codex` (or another agent's) | The install is fine; there is no sign-in yet. | Expected before signing in. Sign in and export the credential path. |
 | Preflight says `credentials.codex (from AHE_CODEX_CREDENTIALS) is not a usable path` | The variable points at a file that doesn't exist yet. | Sign in first, or unset the variable until you have. |
 | Preflight says a credential `must name a file private to the current user` | Others can read the sign-in file. | `chmod 600` the file. |

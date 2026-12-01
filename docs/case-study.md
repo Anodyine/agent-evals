@@ -8,8 +8,10 @@ products, with independent behavioral verification and explicit failure
 accounting.
 
 The [source edition](../README.md) contains representative runnable components
-from a private harness plus edition-authored public examples. **A complete
-Stage A comparative result has not yet been published.** This case study
+from a private harness plus edition-authored public examples. **No
+comparative result has been published.** The private harness's first planned
+comparison ("Stage A", over a fixed set of SWE-bench-Live tasks) can't be run
+from this edition. This case study
 makes no claim about model superiority, comparative success rates, or latency.
 Operational qualification of an adapter is separate from publishing a
 controlled comparison. Comparative result publication remains a separate
@@ -62,14 +64,16 @@ and [runner limits](attempt-output.md#limits) before using untrusted code.
 
 A provider outage is not evidence that an agent cannot solve a task. The
 runner distinguishes transport, agent, verifier, and infrastructure failures.
-Transport failures and missing trusted verdicts produce `unknown` outcomes
-outside the capability denominator. An agent that stops can still be scored
+Transport failures and missing trusted verdicts produce `unknown` outcomes,
+which are left out of the attempts a success rate counts instead of being
+scored as failures. An agent that stops can still be scored
 on the patch it leaves; deadlines have explicit activity and authentication
 rules rather than always becoming zero. The [failure taxonomy](attempt-output.md#failure-taxonomy)
 defines the precedence.
 
-Results retain task and arm identity, lifecycle facts, timing, classified
-failures, and artifact digests. JSON schemas and consistency checks constrain
+Results retain task and arm identity (an *arm* is one agent configuration:
+its CLI and pinned version, model, reasoning setting and sign-in kind),
+lifecycle facts, timing, classified failures, and artifact digests. JSON schemas and consistency checks constrain
 the records. Credential redaction applies before artifacts are written.
 These mechanisms make individual attempts inspectable; their presence alone
 is no evidence of a completed benchmark or a measured performance advantage.
@@ -96,17 +100,21 @@ The edition includes source, schemas, focused tests, one owner-written public
 task, fixtures, portable configuration, and an optional research interface.
 Research is disabled by default; its fixture and caller-supplied bridge do not
 ship an external service, and native attempts do not expose research tools.
-The reference-only Stage A index lists upstream repositories, pinned revisions,
-and license identifiers; it is not a runnable benchmark corpus. An attributed
-experimental Codex/Muse source patch is included without a built binary.
+The reference-only index of the Stage A tasks
+(`data/stage-a-task-index.json`) lists upstream repositories, pinned revisions,
+and license identifiers; it is not a runnable benchmark corpus. An attributed,
+experimental patch to Codex's source (`vendor/codex-muse/`, which changes its
+CLI and tool dispatch for the private harness's research tool) is included
+without a built binary.
 
 Private benchmark task inputs and hidden validators, run evidence, host and
 account settings, credentials, unreleased research packages and redirects,
 and comparative outcomes are excluded. Owner-written material is MIT licensed;
 upstream-derived material retains its separate [notices](../THIRD_PARTY_NOTICES.md).
 
-The [publication gate](publication.md#final-release-gate)
-requires a clean-checkout fixture run, schema validation, independent replay,
-and one authenticated native attempt on the release candidate. This case study
-describes the development edition. Publication depends on the owner's review of
-the exact tree, rights inventory, and reachable history.
+The [publication gate](publication.md#final-release-gate) runs a
+clean-checkout fixture run, schema validation, independent replay and the
+test suite on the exact candidate, and qualifies the Codex arm with one
+signed-in native attempt. This repository is the edition's
+[curated public history](publication.md#curate-the-public-lineage), built from
+the development history and audited before it is published.

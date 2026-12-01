@@ -133,7 +133,9 @@ tests; it is a capability result, not a verifier failure.
 ## Failure taxonomy
 
 Each failure in `trace.json` has a `class`, a `code`, the `phase` it happened
-in, and a short `message`. The class says whose failure it was:
+in, and a short `message`. The class says whose failure it was. An `unknown`
+outcome is outside the capability denominator: it is left out of the attempts
+a success rate counts, instead of being scored as a failure.
 
 | Class | Codes | Meaning | Primary outcome |
 | --- | --- | --- | --- |

@@ -10,8 +10,8 @@ The configuration loader accepts the following settings:
 
 | TOML setting | Environment override | Meaning and default |
 | --- | --- | --- |
-| `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
-| `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
+| `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory. Only the toy reads it, but `preflight`, `run --config` and the toy all check it |
+| `paths.output_dir` | `AHE_OUTPUT_DIR` | The toy's output directory; an attempt writes to the directory given as the `run` command's last argument instead, but `preflight`, `run --config` and the toy all check this one. Required; created private (mode 0700) with any missing parents on first write. If it already exists it must not be a symlink or be accessible by group or others |
 | `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm, `opencode` the OpenCode arm, `claude-code` the Claude Code arm, and `pi` the Pi arm for the attempt runner |
 | `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
 | `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
@@ -54,7 +54,7 @@ without writing attempt files:
 - Git is available.
 - The task source exists. It is the bundled `tasks/` directory unless you
   pass `--source` before `preflight` or `run`. `paths.task_source` is a
-  separate setting, used only by the toy.
+  separate setting, read only by the toy.
 - The configuration is valid.
 - For a live agent, its CLI reports the pinned version (run inside the
   agent's sandbox where it has one), and its sign-in file is the right kind of

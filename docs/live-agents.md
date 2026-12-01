@@ -14,27 +14,18 @@ that arm on one task, not a comparative benchmark result.
 
 Things that apply to every arm:
 
-- **Check the install before signing in.** Run `preflight` with the agent
-  selected and its CLI path set, but no `AHE_*_CREDENTIALS` variable. For
-  Codex, after its install step:
-
-  ```sh
-  cp -n config.example.toml config.toml
-  export AHE_ADAPTER=codex AHE_OUTPUT_DIR=.ahe-results/attempts
-  export AHE_CODEX_BIN="$HOME/.ahe-codex-cli/node_modules/.bin/codex"
-  uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
-  ```
-
-  It exits 2 with `a Codex arm needs credentials.codex`. That means the
-  install is good and only the sign-in is missing. The other agents work the
-  same way with their own variables.
+- **Check the install before signing in.** Each section below runs
+  `preflight` right after the install, with the agent selected and its CLI
+  path set but no sign-in file yet. It exits 2 with
+  `… needs credentials.<agent>`, which means the install is good and only the
+  sign-in is missing.
 - **Run each arm's commands in one shell.** The `export` lines only last for
   that shell. To keep the settings, put them in `config.toml` instead:
   `run.adapter`, `install.<arm>` and `credentials.<arm>` (see the
   [configuration reference](configuration.md)).
-- **Results go to a private directory.** `AHE_OUTPUT_DIR` points the
-  configuration's output directory at `.ahe-results/attempts`, which the runner
-  creates readable only by you; it refuses an output directory others can read.
+- **Results go to a private directory.** The `run` command's last argument,
+  `.ahe-results/attempts`, is where the attempt is written. The runner creates
+  it readable only by you, and refuses an existing directory others can read.
 - Preflight makes no provider call. It can't tell whether the provider is
   reachable, whether quota remains, or whether your account has the model, so a
   live run can still fail authentication or transport. See
@@ -73,6 +64,17 @@ The same release is on
 Without `install.codex` or `AHE_CODEX_BIN`, the adapter uses the `codex` on
 your search path.
 
+Check the install before signing in. From your checkout, in the same shell:
+
+```sh
+test -e config.toml || cp config.example.toml config.toml
+uv sync --locked
+AHE_ADAPTER=codex uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+```
+
+It exits 2 with `a Codex arm needs credentials.codex`:
+the install is good, and only the sign-in is missing.
+
 Sign in once into a Codex home kept for this edition, apart from your own
 Codex settings. `codex login` opens a browser for the ChatGPT sign-in; add
 `--device-auth` on a host without one:
@@ -89,8 +91,8 @@ key would reach a different endpoint than the arm records. Then select the
 arm, check it, and run it:
 
 ```sh
-cp -n config.example.toml config.toml
-export AHE_ADAPTER=codex AHE_OUTPUT_DIR=.ahe-results/attempts
+test -e config.toml || cp config.example.toml config.toml
+export AHE_ADAPTER=codex
 uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
@@ -100,10 +102,7 @@ uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-r
 `codex --version` reports 0.144.0 and the credential is a ChatGPT sign-in; it
 calls no provider. `run` preflights the same way, then prints the attempt
 summary. Instead of the environment variables, `config.toml` can set
-`run.adapter`, `install.codex`, and `credentials.codex`. The run's output
-directory is the command's last argument. `AHE_OUTPUT_DIR` points the
-configuration's own output directory at the same place, because the runner
-checks that it is private. See
+`run.adapter`, `install.codex`, and `credentials.codex`. See
 [the Codex adapter](attempt-output.md#codex-adapter) for what an attempt
 records.
 
@@ -150,6 +149,17 @@ so install without `--ignore-scripts`. Without `install.opencode` or
 `AHE_OPENCODE_BIN`, the adapter uses the `opencode` on your search path; it
 always uses the `bwrap` on your search path.
 
+Check the install before signing in. From your checkout, in the same shell:
+
+```sh
+test -e config.toml || cp config.example.toml config.toml
+uv sync --locked
+AHE_ADAPTER=opencode uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+```
+
+It exits 2 with `an OpenCode arm needs credentials.opencode`:
+the install is good, and only the sign-in is missing.
+
 Sign in once into a data directory kept for this edition, apart from your own
 OpenCode settings. The browser method opens a browser for the ChatGPT
 sign-in; use `--method "ChatGPT Pro/Plus (headless)"` on a host without one:
@@ -170,8 +180,8 @@ access token that expires during an attempt is recorded as an authentication
 failure. Then select the arm, check it, and run it:
 
 ```sh
-cp -n config.example.toml config.toml
-export AHE_ADAPTER=opencode AHE_OUTPUT_DIR=.ahe-results/attempts
+test -e config.toml || cp config.example.toml config.toml
+export AHE_ADAPTER=opencode
 uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
@@ -182,8 +192,7 @@ uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-r
 unexpired ChatGPT sign-in; it calls no provider. `run` preflights the same
 way, then prints the attempt summary. Instead of the environment variables,
 `config.toml` can set `run.adapter`, `install.opencode`, and
-`credentials.opencode`; the output directory works as described for Codex
-above. See [the OpenCode adapter](attempt-output.md#opencode-adapter) for
+`credentials.opencode`. See [the OpenCode adapter](attempt-output.md#opencode-adapter) for
 what an attempt records.
 
 ## Claude Code
@@ -228,6 +237,17 @@ platform in place, so install without `--ignore-scripts`. Without
 `install.claude-code` or `AHE_CLAUDE_CODE_BIN`, the adapter uses the `claude`
 on your search path; it always uses the `bwrap` on your search path.
 
+Check the install before signing in. From your checkout, in the same shell:
+
+```sh
+test -e config.toml || cp config.example.toml config.toml
+uv sync --locked
+AHE_ADAPTER=claude-code uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+```
+
+It exits 2 with `a Claude Code arm needs credentials.claude-code`:
+the install is good, and only the sign-in is missing.
+
 Sign in once into a configuration directory kept for this edition, apart from
 your own Claude Code settings. `auth login` opens a browser for the Claude
 subscription sign-in. A sign-in without a browser on the same host hasn't been
@@ -251,8 +271,8 @@ an attempt is recorded as an authentication failure. Then select the arm,
 check it, and run it:
 
 ```sh
-cp -n config.example.toml config.toml
-export AHE_ADAPTER=claude-code AHE_OUTPUT_DIR=.ahe-results/attempts
+test -e config.toml || cp config.example.toml config.toml
+export AHE_ADAPTER=claude-code
 uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
@@ -263,8 +283,7 @@ run in its sandbox, reports 2.1.292 and the credential is an unexpired
 subscription sign-in; it calls no provider. `run` preflights the same way,
 then prints the attempt summary. Instead of the environment variables,
 `config.toml` can set `run.adapter`, `install.claude-code`, and
-`credentials.claude-code`; the output directory works as described for Codex
-above. See [the Claude Code adapter](attempt-output.md#claude-code-adapter)
+`credentials.claude-code`. See [the Claude Code adapter](attempt-output.md#claude-code-adapter)
 for what an attempt records.
 
 ## Pi
@@ -307,6 +326,17 @@ The last command prints `0.85.0`, the version preflight requires. Without
 `install.pi` or `AHE_PI_BIN`, the adapter uses the `pi` on your search path;
 it always uses the `bwrap` on your search path.
 
+Check the install before signing in. From your checkout, in the same shell:
+
+```sh
+test -e config.toml || cp config.example.toml config.toml
+uv sync --locked
+AHE_ADAPTER=pi uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+```
+
+It exits 2 with `a Pi arm needs credentials.pi`:
+the install is good, and only the sign-in is missing.
+
 Sign in once into a Pi directory kept for this edition, apart from your own
 Pi settings. Pi signs in from its interactive mode: start it, enter `/login`,
 choose ChatGPT Plus/Pro (Codex), and finish the sign-in in your browser. On a
@@ -330,8 +360,8 @@ access token that expires during an attempt is recorded as an authentication
 failure. Then select the arm, check it, and run it:
 
 ```sh
-cp -n config.example.toml config.toml
-export AHE_ADAPTER=pi AHE_OUTPUT_DIR=.ahe-results/attempts
+test -e config.toml || cp config.example.toml config.toml
+export AHE_ADAPTER=pi
 uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
@@ -341,7 +371,6 @@ uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-r
 run in its sandbox, reports 0.85.0 and the credential is an unexpired ChatGPT
 sign-in; it calls no provider. `run` preflights the same way, then prints the
 attempt summary. Instead of the environment variables, `config.toml` can set
-`run.adapter`, `install.pi`, and `credentials.pi`; the output directory works
-as described for Codex above. See [the Pi adapter](attempt-output.md#pi-adapter)
+`run.adapter`, `install.pi`, and `credentials.pi`. See [the Pi adapter](attempt-output.md#pi-adapter)
 for what an attempt records, including why the adapter runs Pi in its JSON
 event mode where the private arm uses RPC mode.

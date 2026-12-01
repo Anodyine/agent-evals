@@ -144,7 +144,7 @@
         "path": "README.md",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "759f8add03361656c104feae1c667c4b84fbb2a9ce2ea6648fd8886823b0feb7"
+      "sha256": "c8565c4c048c00f8956983e8bae73570c07300f9f6d88a089431d93ec8516eac"
     },
     "SOURCE_REVISION": {
       "license": "MIT",
@@ -355,35 +355,35 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "1f641e6ec391d4c6d34a11ec9def8e9a1f99fa46e928989f362ade3bf923f7f5"
+      "sha256": "5e383c0d2a5a74d46f92b87eb2a790b23ef242f28c725c4252cafc6242884a75"
     },
     "docs/case-study.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "bbdc9eeababdab4ede4b922e550b25e46969db8894aa46be5aaeea202f130685"
+      "sha256": "d544f6699cb7a32b5ba943b3b3114718fda00897ed1aff6bcf7720ae787b0010"
     },
     "docs/configuration.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "bc8d021cfbcdab385a66a041ab3992bb56ea7a3543d4461ddfdb8afc8bf70fb6"
+      "sha256": "ca451ecaf5ebd0a662718f0ce37d252ad97bc8e32868f518fe3f33ed8f035f6a"
     },
     "docs/examples.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "145ee1f7dbbb724af78e79957983b4e06cd474f1f1046511b94b37f188b02574"
+      "sha256": "04f06ba4c75735c96ac744432eeee59f0596649942abcc6926d0292d73d096c7"
     },
     "docs/live-agents.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "9fbb4af3269c9ca5b617895d8a63e2f48da54e789a29a05149bd1ff4a164bc43"
+      "sha256": "1f53d51f37b03340f2f883479e7845c67e1868031cb0a7995453aa94a457405f"
     },
     "docs/publication.md": {
       "license": "MIT",
