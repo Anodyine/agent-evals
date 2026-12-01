@@ -1,11 +1,10 @@
 # Agent Evals: a harness that checks the agent's work
 
-Coding agents can report success, exit cleanly, or quietly weaken their own
+Coding agents can report success, exit cleanly, or weaken their own
 tests without fixing anything. This harness runs real coding agents (Codex,
 Claude Code, OpenCode and Pi) as their own command-line tools on a task,
-captures the code they leave behind, and scores it with trusted tests the
-agent never sees. Neither the agent's exit status nor its own tests decide the
-score.
+captures the code they leave behind, and scores it with trusted tests that are hidden from the agents. 
+Neither the agent's exit status nor its own tests decide the score. 
 
 ```text
 task -> staged Git workspace -> native agent -> captured patch -> trusted verifier -> scored result
@@ -52,7 +51,7 @@ compares no agents or models.
 | Linux | yes | yes | yes | yes |
 | Python 3.12+ and Git | yes | yes | yes | yes |
 | uv | yes | yes | yes | yes |
-| bubblewrap | | for the sandbox tests | OpenCode, Claude Code, Pi | |
+| bubblewrap | | for the sandbox tests | all four; for Codex, on Ubuntu 23.10+ | |
 | Node.js 22.19+ and npm | | | yes | |
 | Docker | | | | yes |
 | Internet access | first install only | first install only | yes | first install only |
@@ -61,7 +60,8 @@ compares no agents or models.
 **Platforms.** Tested on Ubuntu 24.04 LTS (the official cloud image, as a new
 non-root user) and on CachyOS, an Arch-based distribution, both on x86_64. Other Linux
 distributions should work but are untested. macOS and Windows, including WSL,
-are untested. The live agents that use bubblewrap need Linux.
+are untested. OpenCode, Claude Code and Pi need Linux, because the harness
+runs them inside bubblewrap.
 
 **Disk and network.** The locked Python environment takes about 230 MB per
 checkout, and the four live agents' CLIs about 1.1 GB together. The first
@@ -108,11 +108,13 @@ uv --version
 
 This prints `uv 0.13.10` or later.
 
-**bubblewrap** ([project](https://github.com/containers/bubblewrap)), only for
-the OpenCode, Claude Code and Pi agents and the sandbox tests. Ubuntu 23.10
-and later block the user namespaces bubblewrap needs, through AppArmor, so
-installing the package isn't enough there. This profile lets `bwrap` itself
-create them:
+**bubblewrap** ([project](https://github.com/containers/bubblewrap)), for the
+live agents and the sandbox tests. OpenCode, Claude Code and Pi run inside
+it. Codex's own sandbox is bubblewrap too: Codex brings a copy, and with the
+package and profile below it uses the system `bwrap` instead. Ubuntu 23.10
+and later block the user namespaces bubblewrap needs, through AppArmor,
+including for Codex's copy, so installing the package isn't enough there.
+This profile lets the system `bwrap` create them:
 
 <!-- doc-check: install-bubblewrap skip="installs a system package and an AppArmor profile with sudo" -->
 ```sh
@@ -318,7 +320,7 @@ steps.
 
 | Agent | Pinned CLI | Sandbox | Sign-in | Needs |
 | --- | --- | --- | --- | --- |
-| [Codex](docs/live-agents.md#codex) | 0.144.0 | Codex's own | ChatGPT (`codex login`) | Node.js 22.19+ |
+| [Codex](docs/live-agents.md#codex) | 0.144.0 | Codex's own (bubblewrap) | ChatGPT (`codex login`) | Node.js 22.19+; bubblewrap on Ubuntu 23.10+ |
 | [OpenCode](docs/live-agents.md#opencode) | 1.18.28 | bubblewrap | ChatGPT (`opencode auth login`) | Node.js 22.19+, bubblewrap |
 | [Claude Code](docs/live-agents.md#claude-code) | 2.1.292 | bubblewrap | Claude subscription (`claude auth login`) | Node.js 22.19+, bubblewrap |
 | [Pi](docs/live-agents.md#pi) | 0.85.0 | bubblewrap | ChatGPT Plus or Pro (`/login`) | Node.js 22.19+, bubblewrap |
@@ -363,6 +365,7 @@ adapters are tested with stand-ins for each agent's CLI.
 | `python: command not found` or `Command 'python' not found` | Ubuntu has only `python3`. | Use the commands as written here (`uv run --locked python …` or `python3`). |
 | `uv: command not found` right after installing uv | The current shell hasn't picked up `~/.local/bin`. | Run `. "$HOME/.local/bin/env"`, or open a new terminal. |
 | `bwrap: setting up uid map: Permission denied`, or preflight says `version probe in its sandbox exited with status 1` | Ubuntu 23.10+ blocks user namespaces for bubblewrap. | Add the AppArmor profile in [Prerequisites](#prerequisites). |
+| Codex's sandbox check, or a Codex attempt's `trace.json`, shows `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`; the attempt scores 0 with an empty patch | Ubuntu 23.10+ blocks Codex's sandbox, so every command Codex runs fails. | Install bubblewrap with the AppArmor profile in [Prerequisites](#prerequisites); Codex then uses the system `bwrap`. |
 | `pi --version` crashes with `does not provide an export named 'globSync'` (npm only warned `EBADENGINE`) | Ubuntu's `nodejs` is version 18; Pi needs 22.19 or newer. | Install Node 22 with nvm, as in [Prerequisites](#prerequisites). |
 | The Inspect example exits 1 with `unknown flag: --format` | Docker Compose isn't installed; Ubuntu's `docker.io` doesn't include it. | `sudo apt-get install -y docker-compose-v2` |
 | The Inspect example exits 1 with `Cannot connect to the Docker daemon` or `permission denied while trying to connect to the docker API` | Docker isn't running, or you aren't in the `docker` group yet. | Install Docker as in [Prerequisites](#prerequisites), add yourself to the group, then log out and back in. |

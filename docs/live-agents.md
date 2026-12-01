@@ -50,7 +50,9 @@ account when that matters; see
 
 Install the pinned Codex from the official `@openai/codex` npm package, into
 its own prefix so it leaves any other Codex alone. This needs
-[Node.js 22.19 or newer and npm](../README.md#prerequisites):
+[Node.js 22.19 or newer and npm](../README.md#prerequisites). On Ubuntu 23.10
+and later it also needs [bubblewrap with the AppArmor profile](../README.md#prerequisites),
+because Ubuntu blocks the copy of bubblewrap Codex brings for its sandbox:
 
 ```sh
 npm install --prefix "$HOME/.ahe-codex-cli" @openai/codex@0.144.0
@@ -74,6 +76,20 @@ AHE_ADAPTER=codex uv run --locked python -m agent_harness_evals.tasks preflight 
 
 It exits 2 with `a Codex arm needs credentials.codex`:
 the install is good, and only the sign-in is missing.
+
+Preflight doesn't start Codex's sandbox, so check it too. This runs one
+command inside it, using the Codex home that the sign-in below also uses:
+
+```sh
+mkdir -p -m 700 "$HOME/.ahe-codex"
+CODEX_HOME="$HOME/.ahe-codex" "$AHE_CODEX_BIN" sandbox -- /bin/true && echo "Codex sandbox works"
+```
+
+It prints `Codex sandbox works`. If it prints
+`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted` instead, add
+bubblewrap and its AppArmor profile as in
+[Prerequisites](../README.md#prerequisites): without them every command Codex
+runs fails, and an attempt scores 0 with an empty patch.
 
 Sign in once into a Codex home kept for this edition, apart from your own
 Codex settings. `codex login` opens a browser for the ChatGPT sign-in; add

@@ -223,8 +223,12 @@ only the workspace and the attempt's temporary directory (`/tmp` is
 excluded) and to give them no network access. The adapter chooses that
 sandbox and does not verify it: it is Codex's own, its support depends on the
 host's operating system, and where Codex cannot set it up the commands fail
-and the attempt records whatever Codex then reports. What the sandbox leaves
-to the user is reading: the commands can read anything the user can,
+and the attempt records whatever Codex then reports. On Linux it is
+bubblewrap, so on Ubuntu 23.10 and later it needs the bubblewrap package and
+its AppArmor profile from the [prerequisites](../README.md#prerequisites).
+Without them Codex typically exits normally having changed nothing, and the
+attempt is scored 0 with no failure recorded. What the sandbox leaves to the
+user is reading: the commands can read anything the user can,
 including this checkout's trusted tests and the leased `auth.json`, whose
 values redaction then removes from every file. Run the edition in a
 container, virtual machine, or separate account when an agent must not see
