@@ -125,3 +125,19 @@ def test_a_gate_started_inside_the_sandbox_finds_a_uv_outside_the_default_path(t
 
     assert "uv is required" not in result.stderr
     assert "candidate checkout must be clean" in result.stderr
+
+
+def test_the_complete_gate_checks_the_documented_commands_before_the_suite(tmp_path, monkeypatch):
+    candidate = clean_candidate(tmp_path / "candidate")
+    references = tmp_path / "references.txt"
+    references.write_text("git.example.invalid\n")
+    monkeypatch.setenv(PRIVATE_REFERENCES_ENV, str(references))
+    steps = []
+    monkeypatch.setattr(release_gate, "qualify", lambda *args: {"score": 1})
+    monkeypatch.setattr(release_gate, "run_step",
+                        lambda name, command, *args, **kwargs: steps.append((name, command)))
+
+    release_gate.gate(candidate, tmp_path / "receipt", quickstart_only=False)
+
+    assert [name for name, _ in steps] == ["bubblewrap", "docs", "suite", "publication-audit"]
+    assert dict(steps)["docs"][-2:] == ("-m", "scripts.check_docs")

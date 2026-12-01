@@ -144,7 +144,7 @@
         "path": "README.md",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "3f38fa578e705a25a69b9c351bc78c4ed3b03bd94fe4d890e3ccd5928149c232"
+      "sha256": "d7354869b3ca49d7c83517da4b448cfd0e46e383d6d0c6c5e64b7422c65c3cdd"
     },
     "SOURCE_REVISION": {
       "license": "MIT",
@@ -369,7 +369,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "a24fa5cc7c3418c94782409bd23dc997277fb34d1c8e6fb35c73f4f35849d6b2"
+      "sha256": "0f50fd75d89876d37646d630a91f110fe6e133521b511919c5ec4ed2735a05ff"
     },
     "fixtures/public-tasks/parse-duration-v1/correct.patch": {
       "license": "MIT",
@@ -517,6 +517,13 @@
       },
       "sha256": "1657fe997ca861ee29953497d1b81d0ac77890f8fe926c50dd220b4f4d50e434"
     },
+    "scripts/check_docs.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "c6c8bcbbcb79e1c3eac39ea65c3c2053faf842fcf823ca4cb3d573d8d749dc94"
+    },
     "scripts/check_release_attempt.py": {
       "license": "MIT",
       "origin": {
@@ -536,7 +543,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "692522813c67394774fa9d15880bf7ec15a370c14ac5b4be161fca4d9e32e826"
+      "sha256": "c36ac6859fe281245e3f29947491ef2e50f84bbaa186aae16c803aacd0d83def"
     },
     "scripts/validate_json.py": {
       "license": "MIT",
@@ -638,6 +645,13 @@
       },
       "sha256": "5b9565490dda64bf940f66fc869639391d09135ec28f889cbdc5e141392b3847"
     },
+    "tests/test_check_docs.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "7e9657e0c2c07bf02418d87d1baa23d06b5d9f239f9e303efb3dbcf724164c42"
+    },
     "tests/test_claude_code_adapter.py": {
       "license": "MIT",
       "origin": {
@@ -723,7 +737,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "1c2b37a05ef4d4fbe273457c9119756895e8a9e059eb79cc083095e282448e17"
+      "sha256": "6f8f184164a08648f33d4f51b2b25688960998878358e70d92187b7f724d620d"
     },
     "tests/test_research.py": {
       "license": "MIT",

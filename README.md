@@ -19,6 +19,7 @@ Clone this repository using its clone URL, then run these commands from the
 checkout root. Requires Python 3.12+, Git and [uv](https://docs.astral.sh/uv/).
 The fixture needs no account, paid credentials, Docker, or provider network:
 
+<!-- doc-check: quickstart expect='"arm_id": "fixture"' expect='"status": "passed"' expect='"score": 1' -->
 ```sh
 uv sync --locked
 cp config.example.toml config.toml
@@ -70,6 +71,7 @@ that native sandboxes do not confine reads.
 
 Requires Python 3.12 or newer. From a clean checkout:
 
+<!-- doc-check: toy expect='"score": 1' expect='"score": 0' -->
 ```sh
 python -m toy_harness.run --submission correct
 python -m toy_harness.run --submission unchanged
@@ -84,6 +86,7 @@ trusted cases.
 
 The provider-free toy can also use user-owned paths without editing source:
 
+<!-- doc-check: configure expect='"submission": "correct"' expect='"score": 1' -->
 ```sh
 cp config.example.toml config.toml
 python -m toy_harness.run --config config.toml --submission correct
@@ -145,6 +148,7 @@ The `tasks/` directory is a public task source with one task,
 `parse-duration-v1`. Its trusted tests are kept apart from the files an agent
 sees. These commands need Python 3.12 and Git, and no private archive:
 
+<!-- doc-check: stage-and-verify expect='Parse compact duration strings' expect='"base_commit"' expect='"passed": true' expect='"passed": false' -->
 ```sh
 python -m agent_harness_evals.tasks list
 python -m agent_harness_evals.tasks stage parse-duration-v1 .ahe-workspaces/parse-duration-v1
@@ -160,6 +164,7 @@ correct candidate patch (`"passed": true`) and one that weakens the visible
 tests but leaves the bug (`"passed": false`). To score your own edits to the
 staged workspace:
 
+<!-- doc-check: score-your-edit expect='"task_id": "parse-duration-v1"' -->
 ```sh
 git -C .ahe-workspaces/parse-duration-v1 add --all
 git -C .ahe-workspaces/parse-duration-v1 diff --cached --binary HEAD > candidate.patch
@@ -178,6 +183,7 @@ result record. The edition's native agent is a provider-free fixture process
 that applies a fixed patch or fails in a scripted way. The runner validates
 its output against the published schemas, so it needs the locked environment:
 
+<!-- doc-check: fixture-attempt expect='"failures": []' expect='"status": "passed"' -->
 ```sh
 uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --fixture correct
@@ -584,6 +590,7 @@ The edition-authored `agent_harness_evals.research.Research` protocol exposes
 text, `unavailable` when no document exists, or `failed` for provider failure.
 Unsuccessful results carry no text. A deterministic provider-free example:
 
+<!-- doc-check: research-fixture expect="status='ok'" -->
 ```sh
 uv run --locked python -c 'from agent_harness_evals.research import FixtureResearch; print(FixtureResearch().search("duration syntax"))'
 ```

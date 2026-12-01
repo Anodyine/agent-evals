@@ -287,6 +287,49 @@ receipt's absorbed findings, then take the curated tip through the final
 release gate below. Keep the receipts private and never push the curated
 branch without the owner's approval.
 
+## Check the documented commands
+
+`scripts/check_docs.py` keeps the reader-facing documentation honest. It checks
+that every relative link in `README.md` and `docs/**/*.md` resolves to a
+tracked file and that every `#anchor` matches a heading, using GitHub's heading
+slugs. It then runs the README's marked shell blocks in order, the way a
+first-time reader would, in a fresh clone of the current commit with a fresh
+home and an allowlisted environment. Each block runs with `sh -eu` in the
+checkout root.
+
+A fenced `sh` block opts in with an HTML comment on the line directly above
+its fence. Rendered Markdown hides the comment:
+
+```text
+<!-- doc-check: quickstart expect='"status": "passed"' expect='"score": 1' -->
+```
+
+- The first word names the block: lowercase letters, digits and hyphens,
+  unique within the file.
+- `expect='...'` (repeatable) is text that must appear in the block's
+  combined output.
+- `skip='reason'` reports the block as skipped with that reason instead of
+  running it. Use it for blocks that need credentials, Docker or a provider.
+- Values follow shell quoting. Any other key, a marker that isn't directly
+  above a `sh` fence, or a duplicate name fails the check.
+
+A failing command or a missing expected fragment fails the check, naming the
+file, the line of the block's opening fence, and the block. Mark every
+provider-free block on the getting-started path, and give it at least one
+`expect` taken from real output.
+
+From a clean checkout, with network access for `uv sync`:
+
+```sh
+uv run --locked python -m scripts.check_docs
+```
+
+Exit 0 prints JSON with the commit, `"links": "passed"`, and each block's
+`passed` or `skipped` status with its reason. Exit 1 names what failed. The link
+check alone also runs offline in the test suite
+(`tests/test_check_docs.py`), and the complete release gate runs the whole
+check as its `docs` step.
+
 ## Final release gate
 
 Run the following steps on a checkout of the curated tip, not the development
@@ -370,12 +413,14 @@ artifacts for account details before sharing any excerpts.
    python -m scripts.release_gate .ahe-results/release
    ```
 
-   The complete gate runs clean-checkout acceptance, `uv run --locked pytest
-   -q tests`, and the publication audit on the same commit. It refuses to
+   The complete gate runs clean-checkout acceptance, the
+   [documented-command check](#check-the-documented-commands),
+   `uv run --locked pytest -q tests`, and the publication audit on the same
+   commit. It refuses to
    start, naming the publication-audit step, when the private reference file
    is missing, empty or not UTF-8; the `--quickstart-only` check does not
    need one. The audit JSON records the file's entry count and digest. Keep the
-   receipt directory, including the suite log and audit JSON. A nonzero exit
+   receipt directory, including `docs.json`, the suite log and the audit JSON. A nonzero exit
    or a receipt with `status: failed` blocks acceptance. Resolve the cause
    before authorizing a release.
 3. Give the owner the exact commit and tree, the per-file rights manifest and

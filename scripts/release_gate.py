@@ -35,6 +35,14 @@ def private_reference_file() -> Path:
     return path
 
 
+def resolve_uv() -> str:
+    """The absolute path of the uv on PATH."""
+    uv = shutil.which("uv")
+    if uv is None:
+        raise ValueError("uv is required")
+    return os.path.abspath(uv)
+
+
 def prepare_sandbox_env(sandbox: Path, uv: str) -> dict:
     """An allowlisted environment with a fresh home and only the resolved uv added to PATH.
 
@@ -58,6 +66,31 @@ def git(cwd: Path, env: dict, *args: str) -> str:
         ["git", "-C", str(cwd), *args], env=env, text=True,
         stdin=subprocess.DEVNULL,
     ).strip()
+
+
+def inspect_candidate(source: Path, env: dict) -> tuple[str, str]:
+    """The exact commit and tree of a clean, complete, graft-free candidate checkout."""
+    if git(source, env, "status", "--porcelain"):
+        raise ValueError("candidate checkout must be clean")
+    if git(source, env, "rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("candidate history must be complete")
+    grafts = git(source, env, "rev-parse", "--path-format=absolute", "--git-path", "info/grafts")
+    if os.path.lexists(grafts):
+        raise ValueError("candidate repository has local grafts")
+    commit = git(source, env, "rev-parse", "HEAD")
+    return commit, git(source, env, "rev-parse", f"{commit}^{{tree}}")
+
+
+def clone_candidate(source: Path, commit: str, clone: Path, env: dict) -> Path:
+    """A fresh checkout holding only the candidate commit and its ancestors."""
+    clone.mkdir()
+    git(clone, env, "init", "--quiet")
+    git(clone, env, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules",
+        str(source), commit)
+    git(clone, env, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+    if git(clone, env, "rev-parse", "HEAD") != commit:
+        raise ValueError("checkout does not match the candidate commit")
+    return clone
 
 
 def run_step(
@@ -110,38 +143,20 @@ def qualify(clone: Path, env: dict, receipt_dir: Path, uv: str) -> dict:
 def gate(source: Path, receipt_dir: Path, quickstart_only: bool) -> None:
     # Resolved first so an owner audit cannot run the whole suite and then skip it.
     references = None if quickstart_only else private_reference_file()
-    uv = shutil.which("uv")
-    if uv is None:
-        raise ValueError("uv is required")
-    uv = os.path.abspath(uv)
+    uv = resolve_uv()
     # Native bwrap tests mask /tmp and need the checkout and its tools visible.
     parent = None if quickstart_only else "/var/tmp"
     with tempfile.TemporaryDirectory(prefix="ahe-release-", dir=parent) as scratch:
         sandbox = Path(scratch)
         env = prepare_sandbox_env(sandbox, uv)
-        if git(source, env, "status", "--porcelain"):
-            raise ValueError("candidate checkout must be clean")
-        if git(source, env, "rev-parse", "--is-shallow-repository") != "false":
-            raise ValueError("candidate history must be complete")
-        grafts = git(source, env, "rev-parse", "--path-format=absolute", "--git-path", "info/grafts")
-        if os.path.lexists(grafts):
-            raise ValueError("candidate repository has local grafts")
-        commit = git(source, env, "rev-parse", "HEAD")
-        tree = git(source, env, "rev-parse", f"{commit}^{{tree}}")
+        commit, tree = inspect_candidate(source, env)
 
         receipt_dir.mkdir(mode=0o700)
         receipt = {"commit": commit, "tree": tree, "mode": (
             "quickstart" if quickstart_only else "release"
         ), "status": "failed"}
         try:
-            clone = sandbox / "checkout"
-            clone.mkdir()
-            git(clone, env, "init", "--quiet")
-            git(clone, env, "fetch", "--quiet", "--no-tags", "--no-recurse-submodules",
-                str(source), commit)
-            git(clone, env, "checkout", "--quiet", "--detach", "FETCH_HEAD")
-            if git(clone, env, "rev-parse", "HEAD") != commit:
-                raise ValueError("checkout does not match the candidate commit")
+            clone = clone_candidate(source, commit, sandbox / "checkout", env)
 
             receipt["fixture"] = qualify(clone, env, receipt_dir, uv)
             if not quickstart_only:
@@ -149,6 +164,8 @@ def gate(source: Path, receipt_dir: Path, quickstart_only: bool) -> None:
                     raise ValueError("the complete suite needs a non-root Linux user")
                 run_step("bubblewrap", ("bwrap", "--ro-bind", "/", "/", "--unshare-pid",
                                        "--", "true"), clone, env, receipt_dir)
+                run_step("docs", (uv, "run", "--locked", "python", "-m", "scripts.check_docs"),
+                         clone, env, receipt_dir, output="docs.json")
                 run_step("suite", (uv, "run", "--locked", "pytest", "-q", "tests"),
                          clone, env, receipt_dir)
                 run_step("publication-audit", (
