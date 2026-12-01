@@ -139,13 +139,18 @@ def check_output_directory(path: Path) -> None:
     A path that does not exist yet passes; ``prepare_output_directory`` creates it
     private.
     """
-    if path.is_symlink():
-        raise UnsafeArtifactError("artifact directory must not be a symlink")
-    if not path.exists():
+    # lstat distinguishes absent paths from OS errors and checks the leaf
+    # without following symlinks. Path.exists also suppresses OS errors on 3.14.
+    try:
+        mode = path.lstat().st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        # The writer handles an occupied ancestor when creating the path.
         return
-    if not path.is_dir():
+    if stat.S_ISLNK(mode):
+        raise UnsafeArtifactError("artifact directory must not be a symlink")
+    if not stat.S_ISDIR(mode):
         raise UnsafeArtifactError("artifact destination must be a directory")
-    if path.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+    if mode & (stat.S_IRWXG | stat.S_IRWXO):
         raise UnsafeArtifactError(
             "artifact directory must not be accessible by group or others"
         )

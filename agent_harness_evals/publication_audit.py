@@ -1,0 +1,194 @@
+"""Read-only, commit-bound publication inventory and history audit."""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from .security import SECRET_PATTERNS
+
+EDITION_ROOT = '0c5672a1207cd633699c2ded656e9531d752ed34'
+MANIFEST = 'publication-manifest.json'
+APACHE_LICENSE_URL = 'https://www.apache.org/licenses/LICENSE-2.0.txt'
+APACHE_LICENSE_SHA256 = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
+EXCLUDED = ('hosts/', 'docs/evidence/', 'docs/pilots/', 'docs/historical/',
+            'docs/runbooks/', 'docs/speculative/', 'vendor/research/',
+            'fixtures/relayview/', 'tests/fixtures/host-identity/',
+            'inspect_tasks/swe_bench_verified/', 'docs/agents/', '.gitea/')
+EXCLUDED_FILES = {'AGENTS.md', 'CLAUDE.md', 'config.toml', '.env', 'auth.json',
+                  '.credentials.json'}
+
+
+# Names an untracked file of the owner's private literals, one per line.
+PRIVATE_REFERENCES_ENV = 'AHE_PRIVATE_REFERENCES'
+# A concrete home directory names a real account wherever it appears.
+HOME_DIRECTORY = re.compile(r'/(?:home|Users)/[A-Za-z0-9._-]+')
+
+
+def load_private_references(path: Path) -> tuple[re.Pattern, dict]:
+    """Return a case-insensitive matcher and a receipt that never holds the values."""
+    if not path.is_file():
+        raise ValueError('Private reference file must be a regular file')
+    data = path.read_bytes()
+    entries = [line.strip() for line in data.decode('utf-8').splitlines() if line.strip()]
+    if not entries:
+        raise ValueError('Private reference file has no entries')
+    matcher = re.compile('|'.join(map(re.escape, entries)), re.IGNORECASE)
+    return matcher, {'supplied': True, 'count': len(entries),
+                     'sha256': hashlib.sha256(data).hexdigest()}
+
+
+def _rules(data: bytes, private_matcher: re.Pattern | None = None) -> list[str]:
+    text = data.decode('utf-8', errors='replace')
+    rules = []
+    if any(pattern.search(text) for pattern in SECRET_PATTERNS):
+        rules.append('secret-shaped')
+    if HOME_DIRECTORY.search(text) or (
+            private_matcher is not None and private_matcher.search(text)):
+        rules.append('private-reference')
+    if re.search(r'(?<!\w)#\d+\b|\bISSUE-\d+\b', text):
+        rules.append('tracker-reference')
+    if re.search(r'\b(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})\b|SHA256:[A-Za-z0-9+/]{43}', text):
+        rules.append('host-identity')
+    return rules
+
+
+def _excluded(path: str) -> bool:
+    return path.startswith(EXCLUDED) or Path(path).name in EXCLUDED_FILES
+
+
+def _git(repo: Path, *args: str) -> bytes:
+    return subprocess.check_output(
+        ['git', '-C', str(repo), *args],
+        env={**os.environ, 'GIT_NO_REPLACE_OBJECTS': '1'}, stderr=subprocess.DEVNULL,
+    )
+
+
+def _tree(repo: Path, commit: str) -> dict[str, tuple[str, str]]:
+    result = {}
+    for record in _git(repo, 'ls-tree', '-rz', commit).split(b'\0'):
+        if record:
+            meta, path = record.split(b'\t', 1)
+            mode, kind, oid = meta.decode().split()
+            result[path.decode('utf-8')] = (mode, oid)
+    return result
+
+
+def _unique_object(pairs: list[tuple]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate manifest key')
+        result[key] = value
+    return result
+
+
+def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
+          private_references: Path | None = None) -> dict:
+    """Audit committed bytes only; findings never include matching content."""
+    private_matcher, private_receipt = (
+        load_private_references(private_references) if private_references is not None
+        else (None, {'supplied': False, 'count': 0, 'sha256': None}))
+    graft_path = _git(
+        repo, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts'
+    ).decode().strip()
+    if os.environ.get('GIT_GRAFT_FILE') or os.path.lexists(graft_path):
+        raise ValueError('Local grafts must not alter publication history')
+    if _git(repo, 'rev-parse', '--is-shallow-repository').strip() == b'true':
+        raise ValueError('Complete history required')
+    commit = _git(repo, 'rev-parse', '--verify', '--end-of-options', revision + '^{commit}').decode().strip()
+    tree = _tree(repo, commit)
+    manifest_oid = tree[MANIFEST][1]
+    manifest = json.loads(_git(repo, 'cat-file', 'blob', manifest_oid), object_pairs_hook=_unique_object)
+    if manifest.get('version') != 1 or not isinstance(manifest.get('files'), dict):
+        raise ValueError('Unsupported manifest')
+    findings = []
+    roots = _git(repo, 'rev-list', '--max-parents=0', commit).decode().splitlines()
+    if roots != [expected_root] or manifest.get('edition_root') != expected_root:
+        findings.append({'rule': 'edition-root'})
+    for path, entry in manifest['files'].items():
+        location = {'path_sha256': hashlib.sha256(path.encode()).hexdigest()}
+        if path not in tree or path == MANIFEST:
+            findings.append({'rule': 'stale-inventory-path', **location})
+        origin = entry.get('origin', {})
+        kind = origin.get('kind')
+        valid_origin = kind == 'edition-authored' or (
+            kind in {'private-port', 'private-derived', 'upstream-derived'}
+            and bool(re.fullmatch('[0-9a-f]{40}', origin.get('revision', '')))
+            and isinstance(origin.get('path'), str) and bool(origin['path']))
+        if kind == 'license-text':
+            valid_origin = (
+                entry.get('license') == 'Apache-2.0'
+                and origin.get('url') == APACHE_LICENSE_URL
+                and origin.get('sha256') == entry.get('sha256') == APACHE_LICENSE_SHA256
+            )
+        if path == 'LICENSES/Apache-2.0.txt' and kind != 'license-text':
+            valid_origin = False
+        if not valid_origin or entry.get('license') not in {'MIT', 'Apache-2.0', 'reference-only'}:
+            findings.append({'rule': 'inventory-metadata', **location})
+    for path, (mode, oid) in tree.items():
+        if path == MANIFEST:
+            continue
+        entry = manifest['files'].get(path)
+        if entry is None:
+            findings.append({'rule': 'unlisted-path', 'path_sha256': hashlib.sha256(path.encode()).hexdigest()})
+        elif hashlib.sha256(_git(repo, 'cat-file', 'blob', oid)).hexdigest() != entry['sha256']:
+            findings.append({'rule': 'inventory-digest', 'path_sha256': hashlib.sha256(path.encode()).hexdigest()})
+    commits = _git(repo, 'rev-list', commit).decode().splitlines()
+    scanned = set()
+    blob_rules = {}
+    for historical in commits:
+        metadata = _git(repo, 'cat-file', 'commit', historical)
+        for rule in _rules(metadata, private_matcher):
+            findings.append({'rule': rule, 'commit': historical, 'location': 'metadata'})
+        for path, (mode, oid) in _tree(repo, historical).items():
+            identity = (path, mode, oid)
+            if identity in scanned:
+                continue
+            scanned.add(identity)
+            location = {'commit': historical, 'blob': oid,
+                        'path_sha256': hashlib.sha256(path.encode()).hexdigest()}
+            if _excluded(path):
+                findings.append({'rule': 'excluded-path', **location})
+            for rule in _rules(path.encode(), private_matcher):
+                findings.append({'rule': rule, **location, 'location': 'path'})
+            if mode not in {'100644', '100755'}:
+                findings.append({'rule': 'unsupported-mode', **location})
+                continue
+            if oid not in blob_rules:
+                blob_rules[oid] = _rules(_git(repo, 'cat-file', 'blob', oid), private_matcher)
+            for rule in blob_rules[oid]:
+                findings.append({'rule': rule, **location})
+    return {'audit_tool_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            'secret_rules_sha256': hashlib.sha256(Path(__file__).with_name('security.py').read_bytes()).hexdigest(),
+            'commits_scanned': len(commits), 'commit': commit, 'tree': _git(repo, 'rev-parse', commit + '^{tree}').decode().strip(),
+            'manifest_blob': manifest_oid, 'private_references': private_receipt,
+            'findings': findings}
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, default=Path('.'))
+    parser.add_argument('--revision', default='HEAD')
+    args = parser.parse_args()
+    references = os.environ.get(PRIVATE_REFERENCES_ENV)
+    try:
+        report = audit(args.repo, args.revision,
+                       private_references=Path(references) if references else None)
+    except (OSError, subprocess.CalledProcessError, ValueError, KeyError, TypeError, AttributeError):
+        # Neither Git stderr, malformed manifest contents nor private references may
+        # expose input values.
+        print(json.dumps({'status': 'error', 'reason': 'Incomplete repository or invalid manifest/revision/private references'}))
+        return 2
+    report['status'] = 'findings' if report['findings'] else 'checks-passed'
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 1 if report['findings'] else 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

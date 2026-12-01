@@ -1,15 +1,70 @@
 # Agent Harness Evaluations: public source edition
 
-This is a curated source snapshot of a private evaluation harness. The
-`SOURCE_REVISION` file identifies the private source commit used to build it.
-The public Git history begins with one root commit; it does not reproduce the
-private repository's commits or branches.
+This is a curated source edition of a private evaluation harness. The
+`SOURCE_REVISION` file identifies the original private extraction input.
+The edition develops through reviewed incremental changes after its own fresh
+root; it does not reproduce the private repository's commits or branches.
+See [maintaining and reviewing the edition](docs/publication.md) for provenance,
+porting, content and history audits, and the publication gate.
 
 The included toy demonstrates the central evaluation seam: run a native
 process against a disposable workspace, then score its output with trusted
 behavioral checks outside the candidate's test suite. Its "agent" is a fixed
 local fixture. The toy makes no model or provider calls and its scores are **not**
 comparative benchmark results.
+
+## Quickstart: public evaluation
+
+Clone this repository using its clone URL, then run these commands from the
+checkout root. Requires Python 3.12+, Git and [uv](https://docs.astral.sh/uv/).
+The fixture needs no account, paid credentials, Docker, or provider network:
+
+```sh
+uv sync --locked
+cp config.example.toml config.toml
+uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
+uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
+```
+
+Expected: preflight prints fixture identity JSON; the run prints primary status
+`passed`, score `1`, and paths to independently scored result and trace files.
+Dependency installation needs internet access on an uncached machine. For a
+repeatable clean-checkout check that validates the saved schemas and replays
+the candidate with the trusted verifier, see the
+[publication gate](docs/publication.md#current-publication-findings-and-final-gate).
+
+For one live evaluation, follow [Codex installation and sign-in](#run-a-codex-attempt)
+below, then use the same commands with `AHE_ADAPTER=codex` and
+`AHE_CODEX_CREDENTIALS` exported as shown there. No source edits are needed.
+The other arms use the same preflight/run commands after their linked setup:
+
+| Arm and setup | Pinned CLI | Credential environment variable (file path only) | Live prerequisites |
+| --- | --- | --- | --- |
+| [Codex](#run-a-codex-attempt) | 0.144.0 | `AHE_CODEX_CREDENTIALS`: private `auth.json` from ChatGPT login | ChatGPT account with model access and available quota; provider internet |
+| [OpenCode](#run-an-opencode-attempt) | 1.18.28 | `AHE_OPENCODE_CREDENTIALS`: private `auth.json` from OpenCode ChatGPT login | Linux, bubblewrap, ChatGPT model access/quota; provider internet |
+| [Claude Code](#run-a-claude-code-attempt) | 2.1.292 | `AHE_CLAUDE_CODE_CREDENTIALS`: private `.credentials.json` from subscription login | Linux, bubblewrap, Claude subscription with inference access/quota; provider internet |
+| [Pi](#run-a-pi-attempt) | 0.85.0 | `AHE_PI_CREDENTIALS`: private `auth.json` with only `openai-codex` OAuth | Linux, bubblewrap, Node ≥22.19, ChatGPT Plus/Pro model access/quota; provider internet |
+
+Native runs consume your account's quota and may incur charges under its plan;
+there is no harness cost estimate or spending cap. Install/login also need internet.
+API keys are not supported by these arms. Keep credentials outside the checkout,
+mode 0600; environment settings contain paths, never token values.
+
+Preflight checks Git, the effective public task source, configuration, and the
+selected native tool's pinned version and credential. It makes no provider call
+and writes no attempt artifacts. The public source defaults to bundled `tasks/`;
+use global `--source` before `preflight` or `run` to select another public source.
+`paths.task_source` is separately checked as an existing directory for the toy;
+it does not select the attempt CLI's source. Failures exit 2 with requirement
+names and omit credential values and supplied paths. Success reports only arm
+identity. Preflight cannot establish provider reachability, remaining quota or
+live model access; a live run can still fail authentication or transport.
+Adapter contract tests use stand-ins. The
+[live acceptance check](docs/publication.md#qualify-codex-live) records a
+provider-backed attempt and independently replays its candidate. See
+[output contracts and containment
+limits](docs/attempt-output.md), including credential redaction and the fact
+that native sandboxes do not confine reads.
 
 ## Run the toy
 
@@ -77,8 +132,8 @@ reads `run.adapter`, the install paths, and the credentials when given
 `--config` (see [Run a Codex attempt](#run-a-codex-attempt),
 [Run an OpenCode attempt](#run-an-opencode-attempt),
 [Run a Claude Code attempt](#run-a-claude-code-attempt), and
-[Run a Pi attempt](#run-a-pi-attempt)). The optional research implementation
-is planned.
+[Run a Pi attempt](#run-a-pi-attempt)). Optional research is available through the explicit Python interface described
+below. Native attempts do not expose research tools.
 
 An optional Inspect AI version of the same task is in
 `inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
@@ -447,6 +502,9 @@ event mode where the private arm uses RPC mode.
 
 ## What this edition contains
 
+Read the [technical case study](docs/case-study.md) for the engineering rationale,
+verification boundary, and current publication status.
+
 See [architecture and coverage](docs/architecture-and-coverage.md) for the
 current public components, planned additions, and explicit limits.
 
@@ -486,16 +544,17 @@ corpus. No complete comparative Stage A result is claimed here.
 
 ## Inspect and focused checks
 
-With [uv](https://docs.astral.sh/uv/) and Docker installed, the pinned
-dependency set can run the selected module tests:
+Use the locked environment to run the module tests. Linux with working
+bubblewrap enables the native sandbox checks.
 
 ```sh
 uv sync --locked
 uv run --locked pytest -q tests
 ```
 
-The Inspect form of the toy uses the same trusted cases in a Docker sandbox.
-It is optional; `python -m toy_harness.run` is the no-install route. To run it:
+The optional Inspect form runs the same trusted cases in Docker. Use
+`python -m toy_harness.run` for the standard-library version. To run the
+Inspect form:
 
 ```sh
 uv run --locked python -c 'from inspect_ai import eval as inspect_eval; from inspect_tasks.toy.task import provider_free_toy; logs = inspect_eval(provider_free_toy("correct"), model="mockllm/model", display="none"); print(logs[0].status, logs[0].samples[0].scores["independent_verifier"].value)'
@@ -511,3 +570,40 @@ Kyle Merritt. See [LICENSE](LICENSE) and
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the upstream patch and
 referenced repositories. These notices do not license third party material
 under MIT.
+
+## Optional research
+
+Research is disabled by default. All four native adapters and the public task
+run without research packages, redirects, credentials, or network services beyond
+the native provider itself. `research.enabled = true` is rejected by the attempt
+CLI: it cannot wire research tools into native products. The endpoint setting is
+validated configuration only; it does not initiate HTTP requests.
+
+The edition-authored `agent_harness_evals.research.Research` protocol exposes
+`search(query: str) -> ResearchResult`. Results have status `ok` with nonempty
+text, `unavailable` when no document exists, or `failed` for provider failure.
+Unsuccessful results carry no text. A deterministic provider-free example:
+
+```sh
+uv run --locked python -c 'from agent_harness_evals.research import FixtureResearch; print(FixtureResearch().search("duration syntax"))'
+```
+
+Expected: an `ok` result describing duration units. An unknown query returns
+`unavailable`. These fixture documents are synthetic and are not search results
+or comparative benchmark evidence.
+
+Python callers enable their own implementation with
+`research_for(enabled=True, adapter_factory=...)`. Disabled calls never construct
+that factory. With no factory, enabled research returns unavailable. Factory
+setup errors propagate to the caller. Research text is untrusted input; callers
+must decide how to expose it and must not put secrets in queries or results.
+
+`agent_harness_evals.relayview_adapter.RelayViewAdapter` is an optional explicit
+bridge accepting a caller-supplied `Callable[[str], str | None]`. It maps text to
+success, `None` to unavailable, and exceptions or malformed responses to failed,
+without copying exception details. The caller must supply a legally obtained
+client, service access, authentication, request timeouts, redirect restrictions,
+and response extraction. This repository includes no RelayView SDK, unreleased
+tarball, service, private redirect, or credentials, and claims no compatibility
+with an unreleased wire protocol. No automatic loading or endpoint discovery
+occurs. The fixture and bridge exercise the public boundary without those assets.

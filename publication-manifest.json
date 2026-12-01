@@ -1,0 +1,745 @@
+{
+  "edition_root": "0c5672a1207cd633699c2ded656e9531d752ed34",
+  "files": {
+    ".gitattributes": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "39e82a92519cc55d4c2ebbbe3387f4a0fe98d7459d7fa78063e5a323be0f3dbb"
+    },
+    ".gitignore": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": ".gitignore",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "7288770ee9bd2a9a284082fa1dd09a73666c758e466d373ddca7f58c231394b6"
+    },
+    "LICENSE": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "b39354bf51b2c30cb426ab5065255c88cdcd97e0b186d2ee9640bc1fe20adc6e"
+    },
+    "LICENSES/Apache-2.0.txt": {
+      "license": "Apache-2.0",
+      "origin": {
+        "kind": "license-text",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+      },
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "README.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "README.md",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "271d4dc4f368ac28d3701a5a96f6d1b0262a53b560fc193771ecc3cb79201a5e"
+    },
+    "SOURCE_REVISION": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f3d890d97de4a07e22e12c7c45e7d4a44f79891458c091341a6df1b071e0ee8b"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "cd99b7560ddc5aa3d2ddd46e79fcb2a47afed66e891f7c07cbfab2ce585a9268"
+    },
+    "agent_harness_evals/__init__.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/__init__.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "0fe632762558196ffe1c6aa9b3427194ac4e1787051d4351830cdfba60bc5893"
+    },
+    "agent_harness_evals/attempt.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "cff4878f852c05f6ef3104bfbc792f5147635d835dab01b292eee7840ed5dc41"
+    },
+    "agent_harness_evals/bubblewrap.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "9efbce395c0314946caaa9a7c8d17c68085c637c1718807c5389d8d7e300dc71"
+    },
+    "agent_harness_evals/claude_code_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "agent_harness_evals/claude_code_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "d77be6d972f0ce85a36e559f788d2a8528d4867390b84c0b83ad2fa5d8c3ac8a"
+    },
+    "agent_harness_evals/codex_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "agent_harness_evals/codex_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "e0211754d9c7c5be173958cc5b836b1aba9cb43c51f134446ca4a8a74808cc5a"
+    },
+    "agent_harness_evals/conformance.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/conformance.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "e948348e50e8791b0de006326f51d846c7d05c9b18f939aa1134eb08397579b5"
+    },
+    "agent_harness_evals/fixture_agent.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "b8591f9a7280f65717ff77226dd8163d7825585af8baf7b9dc1de5a0520adfa3"
+    },
+    "agent_harness_evals/native_process.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/native_process.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "2bee98ffaad86e9ba66246396a9fc37b39d0aad31634d3099f8b8e344da1bd75"
+    },
+    "agent_harness_evals/native_sandbox_probe.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/native_sandbox_probe.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "0424457f204049c118598eba3f4b2fab806857d97366c736fcf46fd588d6014d"
+    },
+    "agent_harness_evals/opencode_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "agent_harness_evals/opencode_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "6e4e40518054f6879009f94fa821a7504112a17be84dbb8e684a83d935f28439"
+    },
+    "agent_harness_evals/output_limits.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/output_limits.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "2734f3de9b8e1d7491ffc33676b970a6b7b69cfcba05ce1c2ced7d689e0d4993"
+    },
+    "agent_harness_evals/pi_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "agent_harness_evals/pi_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "c0413540d7cb4dbf5f45872d8ab25367d90807fd53ac0a2caffee96acde224ea"
+    },
+    "agent_harness_evals/portable_config.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "7f20c7abb04c70436c8bf4be2ee019a42444eb9757d79dfd29de112d8eceaafd"
+    },
+    "agent_harness_evals/publication_audit.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "8080c66045dcd7d03fae684c34bb4aa5a5434db893639f11c7722c23b8ba5478"
+    },
+    "agent_harness_evals/relayview_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "43744abec28bb7a321ebc7e6ef998aa8e34cc6ad3b016cc04f948a1f6d7b6576"
+    },
+    "agent_harness_evals/research.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "a6f3e4f42c4fd441d5e24461c53842e68ccb03bd038ca41e0e4932019fdb0d08"
+    },
+    "agent_harness_evals/security.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "agent_harness_evals/security.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "04ea83d36acca501a39f3d845bf880743e2e34e2675e65838aec759561611b99"
+    },
+    "agent_harness_evals/task_outcomes_v2.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "agent_harness_evals/task_outcomes_v2.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "d919a4ec3d8e539464f1907bddf64d0403f5818ccebda0ad2ea6208fad253f80"
+    },
+    "agent_harness_evals/task_source.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "21cd0d1cd7909ef4ab275d874c5894dcc428f4b28afd8997b846655e3647b2c3"
+    },
+    "agent_harness_evals/task_verifier.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "054601dd7f04707c0b7151531b6b333047e309fd7b339df10e4b6ceab590c4ad"
+    },
+    "agent_harness_evals/tasks.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "96ef0d70c1ee5770d074bd9a407c98fbab8f529eec19655f11810518ad9b79a3"
+    },
+    "config.example.toml": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "5ed3bc265895ee2a86a483986957c3b11905f5a3434737aafd091f1729eb6c5f"
+    },
+    "data/stage-a-task-index.json": {
+      "license": "reference-only",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "d1ba3071d7799a21c283150176c64aa7ea05f05a6e7f4d5848e8af15e18a1eae"
+    },
+    "docs/architecture-and-coverage.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "e861c6b6e82ce8ceebcccbdbe508fef904044bf312a93675da43c01f70493b38"
+    },
+    "docs/attempt-output.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "8c6d877dbe3d41812af2e863ee026a6bdd148a4123e93982bb6a9a2ff7a5b2df"
+    },
+    "docs/case-study.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "002f812e50678f9c21d30e80c7b9f1b0d0eb1f2b9eb8588bafcfcee20cbbc4c8"
+    },
+    "docs/publication.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "57645b5063742a93054fcf3d8532000d48ef0071a39da04b5c1382aa212c537c"
+    },
+    "fixtures/public-tasks/parse-duration-v1/correct.patch": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "133744a52c67419084b497f4588956c79292544986fd7052aa08069f5948d6c5"
+    },
+    "fixtures/public-tasks/parse-duration-v1/visible-tests-only.patch": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "fc64d08da55e776f9e1124f4ec28655b54eed3866fc088dfcfab2e1e2027ec98"
+    },
+    "fixtures/task-outcomes-v2/cases.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "fixtures/task-outcomes-v2/cases.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "dcc35bb60d02a1edb054b3159ce9f265b482a943cd80abe517bc977b212193c4"
+    },
+    "fixtures/trial-results/successful.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "fixtures/trial-results/successful.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "c8d699d762736a4f8e1e56e878706acd570255734e763f618b5d8fb1afcca6a1"
+    },
+    "inspect_tasks/__init__.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "inspect_tasks/__init__.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "284af341c9e7fcbbb1a24e4784e186a7b51e079425c350997a58d029f5fe7b66"
+    },
+    "inspect_tasks/toy/__init__.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "b04fdf213f5ba7d56e273174a41ead4a93d0bcc6cea246aa73d48d81db4e165a"
+    },
+    "inspect_tasks/toy/compose.yaml": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "1801bfdff454f1280788f5fcec8292101b599f1df7545dc541efdf7259deb0a6"
+    },
+    "inspect_tasks/toy/task.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "749450beb7d496d610a93a4a323c13fbe5b3d35b8586fbd6be6f48cd6f9d64e7"
+    },
+    "pyproject.toml": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "pyproject.toml",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "3c251c90d172b0afd2333743f8baa7abd396cf0d6ea18c8eadf0d8aaeb900a30"
+    },
+    "schemas/attempt-candidate-v1.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "95dbd2b24638dfb4640a2860750c1d3edd896f5a4f41f7b97d94d5c8eb0f0845"
+    },
+    "schemas/attempt-trace-v1.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "cafa2b06c5ccf8fc6999a56d614d6fdd36148eb4a5133d91d9639418bbf18e37"
+    },
+    "schemas/task-outcome-evidence-v1.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/task-outcome-evidence-v1.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "e0c581e03a4ba017ad6b7367dc4a61078443694538560dc395584a0227461a7f"
+    },
+    "schemas/task-outcome-seal-v2.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/task-outcome-seal-v2.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "252f2db991abfbb5427cd3319c4db20017d37ea4786a578d57ef5b55bacaefcb"
+    },
+    "schemas/task-outcome-slot-plan-v1.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/task-outcome-slot-plan-v1.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "e9698140e7d2688d4a094a9e6fad9b6756e40b914ac0c8d0be15e3e6cc4568a5"
+    },
+    "schemas/task-outcome-v2.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/task-outcome-v2.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "4fef7fb899a14eba429279cbe5f7cd1db6433dd4fe2f276e167a24e080ef2145"
+    },
+    "schemas/trial-result-v2.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/trial-result-v2.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "fc93c7929c99fa49111f2a3d2237ca2dbee70497754672ebdca481bac3b937b8"
+    },
+    "schemas/trial-result.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "schemas/trial-result.schema.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "ea4036899a2231f7ce1f8dbadb9b686578dd139a272880723343724b6c1a1fda"
+    },
+    "schemas/verifier-report-v1.schema.json": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "1657fe997ca861ee29953497d1b81d0ac77890f8fe926c50dd220b4f4d50e434"
+    },
+    "scripts/check_release_attempt.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "fbc5175461590b5ff263185badadc9e48a246e46d453483d474923e1d08bfe18"
+    },
+    "scripts/release_gate.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "4c13fb62ddc6b6baeb53835011ba3c454467f9e209071e700f6288e0dbda2822"
+    },
+    "scripts/validate_json.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "scripts/validate_json.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "1829d9c743eb447bcc2ecf6b12d597609985bb02e4748bc1d62c2b52bf4b41a5"
+    },
+    "tasks/README.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "8a7d339741402dd14d29c58bec24ffedc2f484300fa36394e9c6ab7572a8b5ae"
+    },
+    "tasks/parse-duration-v1/prompt.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "c56bd4d91d50f09faa27e2524b3863be262e263b3ecc50868dd68a5a2e688b76"
+    },
+    "tasks/parse-duration-v1/task.toml": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "39e4ae17f27b8eb46ff0ff64be3282fe41515f2cd4624ecb44c65cb3ced630ce"
+    },
+    "tasks/parse-duration-v1/verifier/test_trusted_durations.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "de5f12e1ad82ccdb17cae8630d56dc180254257ababd176eeb94bea84c8175e5"
+    },
+    "tasks/parse-duration-v1/workspace/durations.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "8a4d5e05980485d5b62d758e83924d9b6d23f0cfb07fec94dc8c9ded4c2d2997"
+    },
+    "tasks/parse-duration-v1/workspace/test_durations.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "699efc213432110a8d9fd1dd04a12d51254adcd088a6d6aaf1ea80e675ad27cd"
+    },
+    "tests/bwrap_helpers.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "18b527a7da01a06f299a89d8774de6ed98c1b2627f747c3d335479f967344816"
+    },
+    "tests/claude_code_standin.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "aa3def6aee86ae3ab0e2b0ac6f9d8358910d184c9ffde2edc4c248084eea557e"
+    },
+    "tests/codex_standin.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "11adaa2a6cf8fc6f91d6cffbc06dae5c2401c9e0559350f61d698e863bf108c7"
+    },
+    "tests/opencode_standin.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "69f5123c09fcf40c2ceb7b76374be08012fe8e2b8c71fe8ad2b9fbf30c768de4"
+    },
+    "tests/pi_standin.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "a661724d3087b77af02fe84715fa6f61bf3185f619d1b96b4de33307507b7586"
+    },
+    "tests/test_attempt.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "6b3a1b450dbcb6bf80963b414216c223f840b1f1801ac56abcc9ba255ba1689f"
+    },
+    "tests/test_bubblewrap.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "5b9565490dda64bf940f66fc869639391d09135ec28f889cbdc5e141392b3847"
+    },
+    "tests/test_claude_code_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "tests/test_claude_code_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "99c9f1c2eb46729dbeb1f3db32f828622d3bf5a8324ffa6b0d439990c1233cfc"
+    },
+    "tests/test_codex_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "tests/test_codex_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "06022b92d7097f6d57565b83dd40c1318939d5852cf156c3fd0a87c770d0373f"
+    },
+    "tests/test_native_process.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "tests/test_native_process.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "4f0c6d8762f9371116527527809b930c8599f3456242d4bda01bcd914a60b162"
+    },
+    "tests/test_opencode_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "tests/test_opencode_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "5a7e41e1c644c8dec2d0901effc9aeeeed2e4029c920c66a84428bfd32b34cdd"
+    },
+    "tests/test_pi_adapter.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "tests/test_pi_adapter.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "06fbbb268af8aa4e9e7134d8359a7779200a2ae1abdc27fd2936c473c8a414b8"
+    },
+    "tests/test_portable_config.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "66aa26030bca7e1c6d74274c35581e6821a3c70497f88f8c215889d29a9e6d69"
+    },
+    "tests/test_preflight.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "3c32102f5c27ade636d7ee626300cfc43b0a71b7565d5359bad405f40f8f200c"
+    },
+    "tests/test_publication_audit.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f04691d4431907dd18654dbe79ae8a2644f15a0d258b6c4f50e5405261a57d5d"
+    },
+    "tests/test_release_attempt.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "1a8e970099c75bb0f432bf30f0acc12c787ea392631348ddead1459c36f6210c"
+    },
+    "tests/test_release_gate.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f2a2bfc73ec91ad071e13399d29ccf0476e9be74a70249bc6fa0b7b5e2d7b6ab"
+    },
+    "tests/test_research.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "65c530d1378df3e07cbeb2fd0a030ae6fc457ab9fa4b2a5d23c26683e1be26fd"
+    },
+    "tests/test_security.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "tests/test_security.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "8cd83f7e92a43590ee9c5f981c0e76b9aa6e416dc97457cefd498935ec2af644"
+    },
+    "tests/test_task_outcomes_v2.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-port",
+        "path": "tests/test_task_outcomes_v2.py",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "bc995dd9c81d6af77e569ac194dbde413004910c47c3f6a3d6cbbd74bf7ac348"
+    },
+    "tests/test_task_source.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f6d8aedbc3a8203a48b07af14b929631068c52c400e27c26cfaad675110d44fe"
+    },
+    "tests/test_task_verifier.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "7dac904d99e02ae17e0d691bb82ddf502510f3efd7e91d72391e4ea0be5d1c20"
+    },
+    "tests/test_toy_config.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "103a31a64e48383725f5ff9abac29d659352fb4d1f09fc19e19e2dfab30ef05e"
+    },
+    "toy_harness/__init__.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "5520a04180161c2460173f9c34f41f63f2f4de32de12ac0e784ea05484168436"
+    },
+    "toy_harness/fixture_agent.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "6c1b0c0031586127ad8aad3fc2e88fa3fb995639b36ffac90bf6eb6f3a24e0a1"
+    },
+    "toy_harness/run.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "b60e07271c59b2ee1959fa155b1e9d9611dd230bac4c5db749ea6b6c6b2461c8"
+    },
+    "toy_harness/verifier.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "da3825b0a7ef12630a47ddcb0134ac25123a6d18e1dab215af10108ee210193c"
+    },
+    "toy_task/fixtures/correct/tag_tools.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "962c4ae706a193095039dc959030d2d2888ba4a135215fd12fff0dc68edbb347"
+    },
+    "toy_task/fixtures/unchanged/tag_tools.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f40e4f39264835135f88670844f01652980ce5763694daaa1ebe32940dc26bc6"
+    },
+    "toy_task/seed/tag_tools.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "f40e4f39264835135f88670844f01652980ce5763694daaa1ebe32940dc26bc6"
+    },
+    "toy_task/seed/test_tag_tools.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "0fc6b491e31f40e2c4bb83d8f8df6111a6793c8c2e2365198f6dcf97b9a4e930"
+    },
+    "uv.lock": {
+      "license": "MIT",
+      "origin": {
+        "kind": "private-derived",
+        "path": "uv.lock",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "c92ff5a0f0142b311508499d7b9bb978b67820e15f0b5b67518bbb8149e20238"
+    },
+    "vendor/codex-muse/release.json": {
+      "license": "MIT",
+      "notes": "Codex-derived patch and build provenance; upstream attribution and modification notice in THIRD_PARTY_NOTICES.md.",
+      "origin": {
+        "kind": "private-port",
+        "path": "vendor/codex-muse/release.json",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "5e9cd5352b134cc11f88c4074a0f363a7436e487d33a222609ae63cf06c45417"
+    },
+    "vendor/codex-muse/research-dispatch.patch": {
+      "license": "Apache-2.0",
+      "notes": "Codex-derived patch and build provenance; upstream attribution and modification notice in THIRD_PARTY_NOTICES.md.",
+      "origin": {
+        "kind": "private-port",
+        "path": "vendor/codex-muse/research-dispatch.patch",
+        "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
+      },
+      "sha256": "5f6aa084bfa3c9643f3cde2c591a3d85be11ad03dc6135dc2b58f65e7d117600"
+    }
+  },
+  "owner": "Kyle Merritt",
+  "review_status": "candidate inventory; owner release approval is external",
+  "version": 1
+}

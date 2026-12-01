@@ -68,6 +68,19 @@ def main(argv: list[str] | None = None) -> None:
             print(json.dumps({"base_commit": staged.base_commit,
                               "workspace": str(staged.workspace)}, sort_keys=True))
         elif args.command == "preflight":
+            try:
+                probe = subprocess.run(["git", "--version"], capture_output=True,
+                                       timeout=10, check=True)
+                if not probe.stdout.startswith(b"git version "):
+                    parser.error("Git is required")
+            except (OSError, subprocess.SubprocessError):
+                parser.error("Git is required")
+            try:
+                public_tasks = list_tasks(args.source)
+            except OSError:
+                parser.error("task source could not be read")
+            if not public_tasks:
+                parser.error("task source must contain at least one public task")
             arm = _configured_adapter(parser, args).arm()
             print(json.dumps({key: arm[key] for key in ("arm_id", "harness", "version")},
                              sort_keys=True))
@@ -130,6 +143,9 @@ def _configured_adapter(parser: argparse.ArgumentParser,
         config = load_config(args.config)
     except ConfigError as exc:
         parser.error(str(exc))
+    if config.research_enabled:
+        parser.error("research tool wiring is not included in native attempts; "
+                     "use the explicit Python research interface")
     if config.adapter == "fixture":
         return FixtureAdapter(behavior or "correct")
     if behavior is not None:
