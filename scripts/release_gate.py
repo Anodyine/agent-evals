@@ -35,6 +35,24 @@ def private_reference_file() -> Path:
     return path
 
 
+def prepare_sandbox_env(sandbox: Path, uv: str) -> dict:
+    """An allowlisted environment with a fresh home and only the resolved uv added to PATH.
+
+    uv is often installed outside the default PATH (the standard installer uses
+    ``~/.local/bin``). Linking just uv keeps that directory's other tools hidden.
+    """
+    home = sandbox / "home"
+    home.mkdir(mode=0o700)
+    tools = sandbox / "bin"
+    tools.mkdir(mode=0o700)
+    (tools / "uv").symlink_to(uv)
+    return {
+        "PATH": os.pathsep.join([str(tools), os.defpath]), "HOME": str(home),
+        "LANG": "C.UTF-8", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_NO_REPLACE_OBJECTS": "1",
+    }
+
+
 def git(cwd: Path, env: dict, *args: str) -> str:
     return subprocess.check_output(
         ["git", "-C", str(cwd), *args], env=env, text=True,
@@ -95,17 +113,12 @@ def gate(source: Path, receipt_dir: Path, quickstart_only: bool) -> None:
     uv = shutil.which("uv")
     if uv is None:
         raise ValueError("uv is required")
+    uv = os.path.abspath(uv)
     # Native bwrap tests mask /tmp and need the checkout and its tools visible.
     parent = None if quickstart_only else "/var/tmp"
     with tempfile.TemporaryDirectory(prefix="ahe-release-", dir=parent) as scratch:
         sandbox = Path(scratch)
-        home = sandbox / "home"
-        home.mkdir(mode=0o700)
-        env = {
-            "PATH": os.defpath, "HOME": str(home), "LANG": "C.UTF-8",
-            "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
-            "GIT_NO_REPLACE_OBJECTS": "1",
-        }
+        env = prepare_sandbox_env(sandbox, uv)
         if git(source, env, "status", "--porcelain"):
             raise ValueError("candidate checkout must be clean")
         if git(source, env, "rev-parse", "--is-shallow-repository") != "false":
@@ -130,16 +143,16 @@ def gate(source: Path, receipt_dir: Path, quickstart_only: bool) -> None:
             if git(clone, env, "rev-parse", "HEAD") != commit:
                 raise ValueError("checkout does not match the candidate commit")
 
-            receipt["fixture"] = qualify(clone, env, receipt_dir, os.path.abspath(uv))
+            receipt["fixture"] = qualify(clone, env, receipt_dir, uv)
             if not quickstart_only:
                 if sys.platform != "linux" or os.geteuid() == 0:
                     raise ValueError("the complete suite needs a non-root Linux user")
                 run_step("bubblewrap", ("bwrap", "--ro-bind", "/", "/", "--unshare-pid",
                                        "--", "true"), clone, env, receipt_dir)
-                run_step("suite", (os.path.abspath(uv), "run", "--locked", "pytest", "-q", "tests"),
+                run_step("suite", (uv, "run", "--locked", "pytest", "-q", "tests"),
                          clone, env, receipt_dir)
                 run_step("publication-audit", (
-                    os.path.abspath(uv), "run", "--locked", "python", "-m",
+                    uv, "run", "--locked", "python", "-m",
                     "agent_harness_evals.publication_audit", "--revision", commit,
                 ), clone, {**env, PRIVATE_REFERENCES_ENV: str(references)}, receipt_dir,
                     output="publication-audit.json")

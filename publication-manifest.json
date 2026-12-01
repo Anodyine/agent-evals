@@ -536,7 +536,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "4c13fb62ddc6b6baeb53835011ba3c454467f9e209071e700f6288e0dbda2822"
+      "sha256": "692522813c67394774fa9d15880bf7ec15a370c14ac5b4be161fca4d9e32e826"
     },
     "scripts/validate_json.py": {
       "license": "MIT",
@@ -723,7 +723,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "f2a2bfc73ec91ad071e13399d29ccf0476e9be74a70249bc6fa0b7b5e2d7b6ab"
+      "sha256": "1c2b37a05ef4d4fbe273457c9119756895e8a9e059eb79cc083095e282448e17"
     },
     "tests/test_research.py": {
       "license": "MIT",
