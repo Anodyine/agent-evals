@@ -324,3 +324,72 @@ def test_a_title_that_names_a_url_fails_closed(tmp_path, references):
     assert result.returncode == 1
     assert 'URL' in json.loads(result.stdout)['reason']
     assert git(repo, 'branch', '--list', 'publication/main') == ''
+
+
+def accepted_repo(path):
+    """A tracker-like fixture lands, is reworked later, and is finally reviewed as accepted."""
+    path.mkdir()
+    git(path, 'init', '-q', '-b', 'main')
+    (path / 'README.md').write_text('Example edition\n')
+    git(path, 'add', '--all')
+    git(path, 'commit', '-qm', 'Publish example edition', env=dated(0))
+    root = git(path, 'rev-parse', 'HEAD')
+    merge(path, root, 1, 'Add a fixture', 'fixture', {'fixture.txt': f'See {HASH}45\n'})
+    merge(path, root, 2, 'Add a parser', 'parser', {'parser.py': 'print(1)\n'})
+    merge(path, root, 3, 'Rework the fixture', 'rework', {'fixture.txt': 'See a tracker\n'})
+    before = git(path, 'rev-parse', 'HEAD')
+    fixture = git(path, 'rev-parse', f'{before}~1:fixture.txt')
+    git(path, 'checkout', '-qb', 'accept')
+    manifest = json.loads((path / 'publication-manifest.json').read_text())
+    manifest['accepted_findings'] = [{'path': 'fixture.txt', 'blob': fixture,
+                                      'rule': 'tracker-reference',
+                                      'reason': 'Synthetic tracker-like fixture text.'}]
+    (path / 'publication-manifest.json').write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    git(path, 'commit', '-qam', 'Accept the reviewed fixture', env=dated(4))
+    git(path, 'checkout', '-q', 'main')
+    git(path, 'merge', '-q', '--no-ff', '-m', merge_subject('Accept the reviewed fixture', 4,
+                                                           'accept'), 'accept', env=dated(4))
+    return path, root, before
+
+
+def test_a_boundary_clean_only_through_accepted_findings_survives(tmp_path, references):
+    repo, root, before = accepted_repo(tmp_path / 'repo')
+    # Without the reviewed list, the fixture's snapshots fold into the rework.
+    assert curate(repo, root, tmp_path / 'before.json', references, source=before,
+                  branch='publication/before').returncode == 0
+    assert len(lineage(repo, 'publication/before')) == 2
+
+    receipt_path = tmp_path / 'receipt.json'
+    result = curate(repo, root, receipt_path, references)
+    assert result.returncode == 0, result.stdout + result.stderr
+    messages = [git(repo, 'show', '-s', '--format=%B', line.split()[0])
+                for line in lineage(repo, 'publication/main')[1:]]
+    assert messages == ['Add a fixture', 'Add a parser', 'Rework the fixture',
+                        'Accept the reviewed fixture']
+
+    report = audit(repo, 'publication/main', expected_root=root, private_references=references)
+    assert report['findings'] == []
+    assert report['accepted_findings']['applied'] == 1
+    receipt = json.loads(receipt_path.read_text())
+    assert receipt['accepted_findings'] == {
+        'listed': 1, 'sha256': report['accepted_findings']['sha256']}
+    assert all(step['absorbed'] == [] for step in receipt['steps'])
+
+
+def test_a_malformed_accepted_list_in_the_source_manifest_fails_closed(tmp_path, references):
+    repo, root, _ = accepted_repo(tmp_path / 'repo')
+    assert curate(repo, root, tmp_path / 'valid.json', references,
+                  branch='publication/valid').returncode == 0
+    manifest = json.loads((repo / 'publication-manifest.json').read_text())
+    manifest['accepted_findings'][0]['rule'] = 'private-reference'
+    (repo / 'publication-manifest.json').write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + '\n')
+    git(repo, 'commit', '-qam', 'Accept a private reference', env=dated(5))
+    result = curate(repo, root, tmp_path / 'receipt.json', references)
+    # Exit 2 keeps one fixed message, so no input value can leak through it; the
+    # same history curated cleanly above, before the list was made unacceptable.
+    assert result.returncode == 2
+    assert json.loads(result.stdout)['status'] == 'error'
+    assert git(repo, 'branch', '--list', 'publication/main') == ''
+    assert not (tmp_path / 'receipt.json').exists()

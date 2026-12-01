@@ -4,6 +4,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from agent_harness_evals.publication_audit import PRIVATE_REFERENCES_ENV
 from agent_harness_evals.publication_audit import audit as audit_candidate
 
@@ -282,3 +284,112 @@ def test_cli_reads_private_references_from_the_environment_and_fails_closed(
         assert failed.returncode == 2
         assert json.loads(failed.stdout)['status'] == 'error'
         assert str(broken) not in failed.stdout + failed.stderr
+
+
+# Tracker-shaped text is assembled at runtime so this source never matches the audit.
+TRACKER_TEXT = 'See ' + '#' + '45\n'
+
+
+def blob(repo, revision, path):
+    return git(repo, 'rev-parse', f'{revision}:{path}')
+
+
+def accept(repo, *entries):
+    """Record reviewed (path, blob, rule) false positives in the committed manifest."""
+    manifest = json.loads((repo / 'publication-manifest.json').read_text())
+    manifest['accepted_findings'] = [
+        {'path': path, 'blob': oid, 'rule': rule, 'reason': 'Synthetic test fixture.'}
+        for path, oid, rule in entries]
+    (repo / 'publication-manifest.json').write_text(json.dumps(manifest))
+
+
+def test_an_accepted_finding_suppresses_only_its_rule_on_its_blob_at_its_path(tmp_path):
+    repo, root = example(tmp_path)
+    (repo / 'fixture.py').write_text(TRACKER_TEXT)
+    commit(repo)
+    fixture = blob(repo, 'HEAD', 'fixture.py')
+    inventory(repo, root)
+    accept(repo, ('fixture.py', fixture, 'tracker-reference'))
+    commit(repo)
+
+    result = audit(repo, 'HEAD')
+    assert result['findings'] == []
+    listed = json.loads((repo / 'publication-manifest.json').read_text())['accepted_findings']
+    assert result['accepted_findings'] == {
+        'listed': 1, 'applied': 1,
+        'sha256': hashlib.sha256(json.dumps(
+            listed, sort_keys=True, separators=(',', ':')).encode()).hexdigest()}
+
+
+def test_other_paths_other_bytes_other_rules_and_path_names_are_still_reported(tmp_path):
+    repo, root = example(tmp_path)
+    secret = 'sk-' + 'SyntheticNotARealKey' * 3
+    (repo / 'fixture.py').write_text(TRACKER_TEXT + secret + '\n')
+    (repo / 'copy.py').write_text(TRACKER_TEXT + secret + '\n')
+    named = 'ISSUE' + '-12.txt'
+    (repo / named).write_text('print(1)\n')
+    commit(repo)
+    fixture, plain = blob(repo, 'HEAD', 'fixture.py'), blob(repo, 'HEAD', named)
+    (repo / 'fixture.py').write_text(TRACKER_TEXT + secret + '\n# edited\n')
+    inventory(repo, root)
+    accept(repo, ('fixture.py', fixture, 'tracker-reference'),
+           (named, plain, 'tracker-reference'))
+    commit(repo)
+
+    found = {(f.get('path_sha256'), f['rule'], f.get('blob'), f.get('location'))
+             for f in audit(repo, 'HEAD')['findings']}
+
+    def digest(path):
+        return hashlib.sha256(path.encode()).hexdigest()
+
+    edited = blob(repo, 'HEAD', 'fixture.py')
+    assert (digest('fixture.py'), 'tracker-reference', fixture, None) not in found
+    assert (digest('fixture.py'), 'secret-shaped', fixture, None) in found
+    assert (digest('copy.py'), 'tracker-reference', fixture, None) in found
+    assert (digest('fixture.py'), 'tracker-reference', edited, None) in found
+    assert (digest(named), 'tracker-reference', plain, 'path') in found
+
+
+def test_commit_metadata_findings_cannot_be_accepted(tmp_path):
+    repo, root = example(tmp_path)
+    (repo / 'notes.txt').write_text('notes\n')
+    leaked = commit(repo, TRACKER_TEXT)
+    inventory(repo, root)
+    accept(repo, ('notes.txt', leaked, 'tracker-reference'))
+    commit(repo)
+    result = audit(repo, 'HEAD')
+    assert (leaked, 'metadata') in {
+        (f.get('commit'), f.get('location')) for f in result['findings']
+        if f['rule'] == 'tracker-reference'}
+    assert result['accepted_findings']['applied'] == 0
+
+
+VALID = {'path': 'example.py', 'blob': 'a' * 40, 'rule': 'tracker-reference',
+         'reason': 'Synthetic test fixture.'}
+
+
+@pytest.mark.parametrize('listed', [
+    {'example.py': VALID},
+    [{**VALID, 'rule': 'private-reference'}],
+    [{**VALID, 'rule': 'host-identity'}],
+    [{**VALID, 'rule': 'excluded-path'}],
+    [{**VALID, 'rule': 'inventory-digest'}],
+    [{**VALID, 'blob': 'A' * 40}],
+    [{**VALID, 'blob': 'a' * 39}],
+    [{**VALID, 'path': ''}],
+    [{**VALID, 'path': 'AGENTS.md'}],
+    [{**VALID, 'reason': '  '}],
+    [{key: value for key, value in VALID.items() if key != 'reason'}],
+    [{**VALID, 'note': 'unexpected'}],
+    [VALID, VALID],
+], ids=['not-a-list', 'private-reference', 'host-identity', 'excluded-path',
+        'inventory-rule', 'uppercase-blob', 'short-blob', 'empty-path', 'excluded-file',
+        'blank-reason', 'missing-reason', 'extra-key', 'duplicate'])
+def test_a_malformed_or_unacceptable_list_fails_closed(tmp_path, listed):
+    repo, _ = example(tmp_path)
+    manifest = json.loads((repo / 'publication-manifest.json').read_text())
+    manifest['accepted_findings'] = listed
+    (repo / 'publication-manifest.json').write_text(json.dumps(manifest))
+    commit(repo)
+    with pytest.raises(ValueError):
+        audit(repo, 'HEAD')

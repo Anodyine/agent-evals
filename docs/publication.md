@@ -127,7 +127,68 @@ Excluded path classes cover private evidence, hosts, research packages,
 workflow plumbing and private benchmark material.
 An inventory entry cannot override those exclusions. There is no blanket
 fixture, test or documentation bypass: synthetic keys and harmless references
-can still produce findings. This tool has no suppression or approval flag.
+still produce findings. The tool has no suppression flag. The only exception is
+the reviewed list below.
+
+### Accepted findings
+
+Some older blobs match a conservative rule without disclosing anything. For
+example, a synthetic canary credential in a redaction test, or a numbered
+collision suffix in a docstring. When such a blob can't be rewritten, because
+it belongs to the unchanged edition root or to history that will be published,
+the owner can accept that one finding in the `accepted_findings` list of
+`publication-manifest.json`:
+
+```json
+{"path": "tests/test_security.py", "blob": "<40-hex blob ID>",
+ "rule": "secret-shaped", "reason": "Synthetic canary credentials ..."}
+```
+
+- An entry suppresses one rule on one exact blob at one path. The same bytes
+  at another path, any edit to the file (which gives a new blob ID), path-name
+  matches and every other rule are still reported.
+- Only `secret-shaped` and `tracker-reference` can be accepted.
+  `private-reference`, `host-identity`, excluded paths, inventory checks and
+  commit metadata never can. An unacceptable rule, a malformed entry, a
+  duplicate, or an entry for an excluded path makes the audit exit 2.
+- The audit reads the list from the audited commit's own manifest, so a public
+  reviewer sees the exact list that was applied. The receipt's
+  `accepted_findings` field records how many entries were listed and applied,
+  and the SHA-256 of the list's canonical JSON.
+
+Each content finding in an audit receipt names its `blob` and its
+`path_sha256`. Review candidates from a receipt whose audit had
+`AHE_PRIVATE_REFERENCES` set; without it, a blob holding a private value can
+look acceptable. This prints each blob from the receipt written above whose
+only findings are `secret-shaped` or `tracker-reference` content matches,
+leaving out any blob that also has a finding that can't be accepted, such as a
+private reference or an excluded path:
+
+```sh
+python -c "
+import json, sys
+receipt = json.load(open(sys.argv[1]))
+if not receipt['private_references']['supplied']:
+    sys.exit('Rerun the audit with AHE_PRIVATE_REFERENCES set.')
+findings = [f for f in receipt['findings'] if 'blob' in f]
+acceptable = {'secret-shaped', 'tracker-reference'}
+blocked = {f['blob'] for f in findings if f['rule'] not in acceptable or 'location' in f}
+print('\n'.join(sorted({f['blob'] for f in findings} - blocked)))
+" .ahe-results/publication-audit.json |
+while read -r blob; do
+    printf '\n== %s\n' "$blob"
+    git log --first-parent -m --format= --name-only --find-object="$blob" HEAD | sort -u
+    git cat-file -p "$blob"
+done
+```
+
+Each block lists the blob's paths in the first-parent snapshots that the
+builder publishes, then its content. A block with no path is a blob that
+appears only on a merged side branch; it never reaches the curated lineage and
+needs no entry. Read
+every match and confirm that it is synthetic or harmless, then add one entry
+per path and rule that says why in its `reason`. Prefer rewriting the current
+file. An accepted entry only covers bytes that can no longer change.
 
 This is a bounded automated aid, not proof that every secret, encoded value,
 IPv6 address, machine name, third-party right or hidden task was recognized.
@@ -155,10 +216,12 @@ commit:
   removed, and their entries are dropped from that snapshot's
   `publication-manifest.json`; every other manifest byte keeps its order.
 - Each snapshot is checked with the audit's own content rules, including the
-  private references. A snapshot with any finding merges into the next one, so
-  every clean boundary survives and no curated commit holds a flagged blob. If
-  the final snapshot still has findings, the builder reports the rule counts
-  and creates no branch.
+  private references. The source commit's
+  [accepted findings](#accepted-findings) apply to every snapshot, as the audit
+  of the curated tip applies them. A snapshot with any other finding merges
+  into the next one, so every clean boundary survives and no curated commit
+  holds a finding that isn't accepted. If the final snapshot still has
+  findings, the builder reports the rule counts and creates no branch.
 - A curated commit's subject is the source pull request title without tracker
   numbers or branch names. A commit that absorbed earlier snapshots lists their
   titles as bullets. Source message bodies, including review links, are
@@ -173,8 +236,9 @@ commit:
   identical result.
 - The private receipt (mode 600) records the source commit and tree, each
   curated commit and tree, which source commits each one absorbed and why (rule
-  names and counts only), the private reference file's count and digest, and
-  the SHA-256 of the builder's own source.
+  names and counts only), the private reference file's count and digest, the
+  accepted-findings count and digest, and the SHA-256 of the builder's own
+  source.
 
 The builder uses the same private reference file as the audit and refuses to
 run without it. In a clean development checkout at the exact commit to curate,
@@ -204,7 +268,8 @@ Exit 0 prints the curated commit and tree. Exit 1 reports why curation
 stopped or was refused (for example remaining findings, an unknown source or
 root, an existing branch at a different commit, or a receipt path that already
 exists), with rule counts but never matching content. Exit 2 means the
-repository or the private reference file could not be read. The builder checks
+repository, the source manifest or its accepted findings, or the private
+reference file could not be read. The builder checks
 content rules only; verify the result independently with the audit, which also
 checks the tip's inventory, digests and root:
 

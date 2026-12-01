@@ -22,6 +22,13 @@ EXCLUDED_FILES = {'AGENTS.md', 'CLAUDE.md', 'config.toml', '.env', 'auth.json',
                   '.credentials.json'}
 
 
+# The manifest key listing reviewed false positives, each bound to exact bytes at one path.
+ACCEPTED_FINDINGS = 'accepted_findings'
+# Only content rules whose matches can be synthetic may be accepted. A private
+# reference, host identity, path name, inventory check or commit metadata never is.
+ACCEPTABLE_RULES = frozenset({'secret-shaped', 'tracker-reference'})
+
+
 # Names an untracked file of the owner's private literals, one per line.
 PRIVATE_REFERENCES_ENV = 'AHE_PRIVATE_REFERENCES'
 # A concrete home directory names a real account wherever it appears.
@@ -90,6 +97,40 @@ def unique_object(pairs: list[tuple]) -> dict:
     return result
 
 
+def read_manifest(repo: Path, oid: str) -> dict:
+    """Parse a committed manifest blob, refusing duplicate keys and unknown versions."""
+    manifest = json.loads(_git(repo, 'cat-file', 'blob', oid), object_pairs_hook=unique_object)
+    if (not isinstance(manifest, dict) or manifest.get('version') != 1
+            or not isinstance(manifest.get('files'), dict)):
+        raise ValueError('Unsupported manifest')
+    return manifest
+
+
+def accepted_findings(manifest: dict) -> tuple[frozenset[tuple[str, str, str]], dict]:
+    """Validate the manifest's accepted ``(path, blob, rule)`` triples and their receipt."""
+    listed = manifest.get(ACCEPTED_FINDINGS, [])
+    if not isinstance(listed, list):
+        raise ValueError('Unsupported accepted findings')
+    accepted = set()
+    for entry in listed:
+        if not (isinstance(entry, dict)
+                and set(entry) == {'path', 'blob', 'rule', 'reason'}
+                and isinstance(entry['path'], str) and entry['path']
+                and not excluded(entry['path'])
+                and isinstance(entry['blob'], str)
+                and re.fullmatch('[0-9a-f]{40}', entry['blob'])
+                and entry['rule'] in ACCEPTABLE_RULES
+                and isinstance(entry['reason'], str) and entry['reason'].strip()):
+            raise ValueError('Unsupported accepted findings')
+        triple = (entry['path'], entry['blob'], entry['rule'])
+        if triple in accepted:
+            raise ValueError('Duplicate accepted finding')
+        accepted.add(triple)
+    canonical = json.dumps(listed, sort_keys=True, separators=(',', ':')).encode()
+    return frozenset(accepted), {'listed': len(accepted),
+                                 'sha256': hashlib.sha256(canonical).hexdigest()}
+
+
 def check_history(repo: Path) -> None:
     """Refuse histories that grafts or a shallow clone could misrepresent."""
     graft_path = _git(
@@ -102,8 +143,12 @@ def check_history(repo: Path) -> None:
 
 
 def entry_findings(repo: Path, path: str, mode: str, oid: str,
-                   private_matcher: re.Pattern | None, blob_rules: dict) -> list[dict]:
-    """Findings for one tree entry; ``blob_rules`` caches content rules by blob ID."""
+                   private_matcher: re.Pattern | None, blob_rules: dict,
+                   accepted: frozenset = frozenset()) -> list[dict]:
+    """Findings for one tree entry; ``blob_rules`` caches content rules by blob ID.
+
+    A content rule listed in ``accepted`` for this exact path and blob is not reported.
+    """
     location = {'blob': oid, 'path_sha256': hashlib.sha256(path.encode()).hexdigest()}
     findings = []
     if excluded(path):
@@ -116,7 +161,8 @@ def entry_findings(repo: Path, path: str, mode: str, oid: str,
     if oid not in blob_rules:
         blob_rules[oid] = rules(_git(repo, 'cat-file', 'blob', oid), private_matcher)
     for rule in blob_rules[oid]:
-        findings.append({'rule': rule, **location})
+        if (path, oid, rule) not in accepted:
+            findings.append({'rule': rule, **location})
     return findings
 
 
@@ -130,9 +176,8 @@ def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
     commit = _git(repo, 'rev-parse', '--verify', '--end-of-options', revision + '^{commit}').decode().strip()
     tree = tree_entries(repo, commit)
     manifest_oid = tree[MANIFEST][1]
-    manifest = json.loads(_git(repo, 'cat-file', 'blob', manifest_oid), object_pairs_hook=unique_object)
-    if manifest.get('version') != 1 or not isinstance(manifest.get('files'), dict):
-        raise ValueError('Unsupported manifest')
+    manifest = read_manifest(repo, manifest_oid)
+    accepted, accepted_receipt = accepted_findings(manifest)
     findings = []
     roots = _git(repo, 'rev-list', '--max-parents=0', commit).decode().splitlines()
     if roots != [expected_root] or manifest.get('edition_root') != expected_root:
@@ -178,11 +223,15 @@ def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
                 continue
             scanned.add(identity)
             findings.extend({**finding, 'commit': historical} for finding in entry_findings(
-                repo, path, mode, oid, private_matcher, blob_rules))
+                repo, path, mode, oid, private_matcher, blob_rules, accepted))
+    scanned_blobs = {(path, oid) for path, _, oid in scanned}
+    applied = {(path, oid, rule) for path, oid, rule in accepted
+               if (path, oid) in scanned_blobs and rule in blob_rules.get(oid, ())}
     return {'audit_tool_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             'secret_rules_sha256': hashlib.sha256(Path(__file__).with_name('security.py').read_bytes()).hexdigest(),
             'commits_scanned': len(commits), 'commit': commit, 'tree': _git(repo, 'rev-parse', commit + '^{tree}').decode().strip(),
             'manifest_blob': manifest_oid, 'private_references': private_receipt,
+            'accepted_findings': {**accepted_receipt, 'applied': len(applied)},
             'findings': findings}
 
 

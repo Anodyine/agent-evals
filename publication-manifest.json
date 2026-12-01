@@ -1,4 +1,108 @@
 {
+  "accepted_findings": [
+    {
+      "blob": "194e38e6a796b0878e2c49d9d68babff4277a79a",
+      "path": "agent_harness_evals/security.py",
+      "reason": "Docstring example of the numbered suffixes the redactor appends to colliding names; it names no tracker item.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "1a1af102173a015661512bc16b5564f0338f4e96",
+      "path": "agent_harness_evals/security.py",
+      "reason": "Docstring example of the numbered suffixes the redactor appends to colliding names; it names no tracker item.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "8c2b3e41a385f0523ea8d02e9ab5235f975bc2a0",
+      "path": "agent_harness_evals/security.py",
+      "reason": "Docstring example of the numbered suffixes the redactor appends to colliding names; it names no tracker item.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "f3c628bd4a7a798d1951ddc5b1a0d8d300223c6a",
+      "path": "agent_harness_evals/security.py",
+      "reason": "Docstring example of the numbered suffixes the redactor appends to colliding names; it names no tracker item.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "bf65ba9c664daed4047ac0bdaabbae60c3581cfe",
+      "path": "tests/test_portable_config.py",
+      "reason": "Synthetic sk-prefixed query value proving that an endpoint holding an embedded key is rejected; not a credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "c2f3a0b546664fd465cd5b3c2a8760a3f92fc2f4",
+      "path": "tests/test_portable_config.py",
+      "reason": "Synthetic sk-prefixed query value proving that an endpoint holding an embedded key is rejected; not a credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "c9178624121d3fe3f268075cc7a84b2fa070bc35",
+      "path": "tests/test_portable_config.py",
+      "reason": "Synthetic sk-prefixed query value proving that an endpoint holding an embedded key is rejected; not a credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "dd94c104ec96d8dd1a0ed29677d3cabb9e6bb3f1",
+      "path": "tests/test_portable_config.py",
+      "reason": "Synthetic sk-prefixed query value proving that an endpoint holding an embedded key is rejected; not a credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "ef7932a7895e043dce3967732e259053a9a34a85",
+      "path": "tests/test_portable_config.py",
+      "reason": "Synthetic sk-prefixed query value proving that an endpoint holding an embedded key is rejected; not a credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "f60582835dbc8ce26c2e8e57118db8588b24906b",
+      "path": "tests/test_publication_audit.py",
+      "reason": "Synthetic tracker-numbered commit message that the audit must detect; the numbers come from the private development tracker and carry no URL or tracker content.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "ac7d4bf732c66e2eee68bd54582d7a9aad986e7c",
+      "path": "tests/test_security.py",
+      "reason": "Synthetic canary credentials that the redaction tests must catch; none is a real credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "bb52026bf9d41c7190ade473995e796abb23e42d",
+      "path": "tests/test_security.py",
+      "reason": "Synthetic canary credentials that the redaction tests must catch; none is a real credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "dcaa617fe7e0b8058feee71a62aed27e224be125",
+      "path": "tests/test_security.py",
+      "reason": "Synthetic canary credentials that the redaction tests must catch; none is a real credential.",
+      "rule": "secret-shaped"
+    },
+    {
+      "blob": "ac7d4bf732c66e2eee68bd54582d7a9aad986e7c",
+      "path": "tests/test_security.py",
+      "reason": "Numbered collision-suffix test names, and a docstring citing a private development-tracker issue number without a URL or tracker content.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "bb52026bf9d41c7190ade473995e796abb23e42d",
+      "path": "tests/test_security.py",
+      "reason": "Numbered collision-suffix test names, and a docstring citing a private development-tracker issue number without a URL or tracker content.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "dcaa617fe7e0b8058feee71a62aed27e224be125",
+      "path": "tests/test_security.py",
+      "reason": "Numbered collision-suffix test names, and a docstring citing a private development-tracker issue number without a URL or tracker content.",
+      "rule": "tracker-reference"
+    },
+    {
+      "blob": "8377171c7f3b6af54000b09d3386de7114f9e305",
+      "path": "tests/test_task_outcomes_v2.py",
+      "reason": "Docstring citing the private development-tracker issue number behind an owner decision, without a URL or tracker content.",
+      "rule": "tracker-reference"
+    }
+  ],
   "edition_root": "0c5672a1207cd633699c2ded656e9531d752ed34",
   "files": {
     ".gitattributes": {
@@ -170,7 +274,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "75ac855c3c7e579e08b878c974d9603651b3b1d343b404857489cb85fbc9bf79"
+      "sha256": "8601116595301a185fc43574ef73784952f3bc7985325dd9867205b5b13881ac"
     },
     "agent_harness_evals/relayview_adapter.py": {
       "license": "MIT",
@@ -265,7 +369,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "93a4ef025d92d01d6d024ce097be139c4661d1ba27a67ef21c25151ed424c70c"
+      "sha256": "a24fa5cc7c3418c94782409bd23dc997277fb34d1c8e6fb35c73f4f35849d6b2"
     },
     "fixtures/public-tasks/parse-duration-v1/correct.patch": {
       "license": "MIT",
@@ -425,7 +529,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "0802059e8dabfce062d3c1b7cb1005ce06e9cfa25f849a40841da654371f19e4"
+      "sha256": "7e8dcf3133b72748030c414df52f676dec91f62ad9fc12960bc175ddb81f0527"
     },
     "scripts/release_gate.py": {
       "license": "MIT",
@@ -557,7 +661,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "38b49cd602b61519b98e7d48a82a51b45a8ad07f3ca6298e270c30db015e7bf2"
+      "sha256": "66d7b26067a9d7b378d43c96d943292ac8f9a9a2b5396f8d7a4a33298792eb90"
     },
     "tests/test_native_process.py": {
       "license": "MIT",
@@ -605,7 +709,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "be0743d61bd1bb46f90a57015ee0b26eaa783929d6e1232a453847142c22fbd5"
+      "sha256": "7549b2f0f294611c3f42fdaba26aa11f0ff012eef88895d9f25308236944e958"
     },
     "tests/test_release_attempt.py": {
       "license": "MIT",

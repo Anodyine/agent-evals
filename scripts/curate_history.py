@@ -2,7 +2,8 @@
 
 The curated lineage keeps the unchanged edition root. Each first-parent source
 step after it becomes one snapshot of that step's tree without excluded paths;
-a snapshot with publication findings merges into the next clean one. Only Git
+a snapshot with publication findings merges into the next clean one. Findings
+the source manifest accepts for exact blobs are not counted. Only Git
 objects and one new local branch are written: no fetch, push, remote, index or
 working-tree change.
 """
@@ -24,10 +25,12 @@ from agent_harness_evals.publication_audit import (
     EDITION_ROOT,
     MANIFEST,
     PRIVATE_REFERENCES_ENV,
+    accepted_findings,
     check_history,
     entry_findings,
     excluded,
     load_private_references,
+    read_manifest,
     rules,
     tree_entries,
     unique_object,
@@ -127,13 +130,20 @@ def snapshot_tree(repo: Path, commit: str) -> str:
 
 
 def tree_findings(repo: Path, tree: str, private_matcher: re.Pattern,
-                  blob_rules: dict) -> dict[str, int]:
+                  blob_rules: dict, accepted: frozenset = frozenset()) -> dict[str, int]:
     """Rule counts for every entry of a snapshot tree, using the audit's own checks."""
     counts = Counter(
         finding['rule']
         for path, (mode, oid) in tree_entries(repo, tree).items()
-        for finding in entry_findings(repo, path, mode, oid, private_matcher, blob_rules))
+        for finding in entry_findings(repo, path, mode, oid, private_matcher, blob_rules,
+                                      accepted))
     return dict(sorted(counts.items()))
+
+
+def source_accepted_findings(repo: Path, commit: str) -> tuple[frozenset, dict]:
+    """The source manifest's reviewed false positives, applied to every snapshot."""
+    entry = tree_entries(repo, commit).get(MANIFEST)
+    return accepted_findings(read_manifest(repo, entry[1]) if entry else {})
 
 
 def _commit(repo: Path, tree: str, parent: str, text: str, name: str, email: str,
@@ -174,13 +184,15 @@ def build(repo: Path, source: str, branch: str, *, name: str, email: str,
     except subprocess.CalledProcessError:
         raise CurationError('the branch name, source or root is not valid') from None
 
+    accepted, accepted_receipt = source_accepted_findings(repo, source_commit)
     blob_rules: dict = {}
     snapshots = []
     for step in _source_steps(repo, source_commit, root):
         tree = snapshot_tree(repo, step)
         snapshots.append(Snapshot(
             source=step, title=sanitize_title(_git(repo, 'show', '-s', '--format=%s', step)),
-            findings=tree_findings(repo, tree, private_matcher, blob_rules), tree=tree))
+            findings=tree_findings(repo, tree, private_matcher, blob_rules, accepted),
+            tree=tree))
 
     parent, steps = root, []
     for group in plan(snapshots):
@@ -218,6 +230,7 @@ def build(repo: Path, source: str, branch: str, *, name: str, email: str,
                    'tree': _git(repo, 'rev-parse', f'{source_commit}^{{tree}}')},
         'curated': {'commit': parent, 'tree': steps[-1]['tree']},
         'private_references': private_receipt,
+        'accepted_findings': accepted_receipt,
         'steps': steps,
     }
     descriptor = os.open(receipt_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -251,7 +264,7 @@ def main() -> int:
     except (OSError, ValueError, subprocess.CalledProcessError):
         # Git stderr and private reference contents may hold the values being kept private.
         print(json.dumps({'status': 'error', 'reason': 'Invalid repository, revision, '
-                          'receipt path or private references'}))
+                          'manifest, receipt path or private references'}))
         return 2
     print(json.dumps({'status': 'curated', 'branch': receipt['branch'],
                       **receipt['curated']}, indent=2, sort_keys=True))
