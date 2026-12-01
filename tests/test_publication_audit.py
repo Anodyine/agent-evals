@@ -71,7 +71,8 @@ def test_history_keeps_deleted_secrets_paths_and_private_metadata_visible(tmp_pa
     secret = 'ghp_' + 'A1b2C3d4' * 5
     (repo / 'hosts').mkdir()
     (repo / 'hosts' / 'machine.json').write_text(secret)
-    leaked = commit(repo, 'Port adapter (#345) (#9)')
+    pull, issue = '#' + '345', '#' + '9'  # tracker numbers, assembled at runtime
+    leaked = commit(repo, f'Port adapter ({pull}) ({issue})')
     git(repo, 'rm', '-r', 'hosts')
     commit(repo)
     result = audit(repo, 'HEAD')

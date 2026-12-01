@@ -193,7 +193,7 @@
         "path": "agent_harness_evals/security.py",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "04ea83d36acca501a39f3d845bf880743e2e34e2675e65838aec759561611b99"
+      "sha256": "f7b81895749ba4b1004c8ba0e3a829d2b8c47ebb583990a7e973d4e34c975d34"
     },
     "agent_harness_evals/task_outcomes_v2.py": {
       "license": "MIT",
@@ -577,7 +577,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "66aa26030bca7e1c6d74274c35581e6821a3c70497f88f8c215889d29a9e6d69"
+      "sha256": "a76785c147c2c42b9cf608409cbfcbb37b13361f60c1fbaccf75fdb1915d3b23"
     },
     "tests/test_preflight.py": {
       "license": "MIT",
@@ -591,7 +591,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "f04691d4431907dd18654dbe79ae8a2644f15a0d258b6c4f50e5405261a57d5d"
+      "sha256": "be0743d61bd1bb46f90a57015ee0b26eaa783929d6e1232a453847142c22fbd5"
     },
     "tests/test_release_attempt.py": {
       "license": "MIT",
@@ -621,7 +621,7 @@
         "path": "tests/test_security.py",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "8cd83f7e92a43590ee9c5f981c0e76b9aa6e416dc97457cefd498935ec2af644"
+      "sha256": "71acc24fbf298cb2b3afa20bcdb8f74e1e5926fbccade41351b0e886e2ab5c5e"
     },
     "tests/test_task_outcomes_v2.py": {
       "license": "MIT",
@@ -630,7 +630,7 @@
         "path": "tests/test_task_outcomes_v2.py",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "bc995dd9c81d6af77e569ac194dbde413004910c47c3f6a3d6cbbd74bf7ac348"
+      "sha256": "76a63d300c29816d7d3fe30459860b2272f0c63c80987ce535e14d5d52889ecf"
     },
     "tests/test_task_source.py": {
       "license": "MIT",

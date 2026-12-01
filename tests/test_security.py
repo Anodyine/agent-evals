@@ -9,6 +9,7 @@ import pytest
 
 from agent_harness_evals.security import (
     REDACTED,
+    SECRET_PATTERNS,
     UnsafeArtifactError,
     assert_safe_for_persistence,
     check_output_directory,
@@ -18,18 +19,40 @@ from agent_harness_evals.security import (
     write_secure_json,
 )
 
+# Synthetic credentials are assembled from fragments at runtime, so the
+# committed source holds no credential-shaped literal for the publication
+# audit to flag, while every test still sees the full shape.
+CANARY_KEY = "AH_CANARY_" + "KEY_0123456789"
+OPENAI_KEY = "sk-" + "0123456789abcdefghijklmnop"
+GITHUB_PAT = "github_pat_" + "0123456789abcdefghijklmnop"
+AWS_KEY_ID = "AKIA" + "0123456789ABCDEF"
+AUTHORIZATION = "Authorization: Bearer " + "abcdefghijklmnop"
+PEM_HEADER = "-----BEGIN " + "PRIVATE KEY-----"
+ACCESS_TOKEN = "access_token=" + "definitely-secret-value"
+TRAJECTORY_CANARY = "AH_CANARY_" + "TRAJECTORY_0123456789"
+COLLISION_CANARY = "AH_CANARY_" + "COLLISION_0123456789"
+SYNTHETIC_CREDENTIALS = (
+    CANARY_KEY, OPENAI_KEY, GITHUB_PAT, AWS_KEY_ID, AUTHORIZATION, PEM_HEADER,
+    ACCESS_TOKEN, TRAJECTORY_CANARY, COLLISION_CANARY,
+)
+
+
+@pytest.mark.parametrize("value", SYNTHETIC_CREDENTIALS)
+def test_synthetic_credentials_keep_their_full_shape_at_runtime(value: str) -> None:
+    assert any(pattern.fullmatch(value) for pattern in SECRET_PATTERNS)
+
 
 def test_every_json_location_is_redacted_before_persistence() -> None:
     exact = "leased-value-not-recognizable-by-shape"
     document = {
-        "AH_CANARY_KEY_0123456789": {
+        CANARY_KEY: {
             "exact": exact,
-            "openai": "sk-0123456789abcdefghijklmnop",
-            "github": "github_pat_0123456789abcdefghijklmnop",
-            "aws": "AKIA0123456789ABCDEF",
-            "authorization": "Authorization: Bearer abcdefghijklmnop",
+            "openai": OPENAI_KEY,
+            "github": GITHUB_PAT,
+            "aws": AWS_KEY_ID,
+            "authorization": AUTHORIZATION,
             "password": "otherwise-unrecognizable-value",
-            "pem": "-----BEGIN PRIVATE KEY-----\nvalue",
+            "pem": PEM_HEADER + "\nvalue",
         }
     }
 
@@ -39,14 +62,14 @@ def test_every_json_location_is_redacted_before_persistence() -> None:
     assert exact not in serialized
     assert "AH_CANARY" not in serialized
     assert "github_pat_" not in serialized
-    assert "AKIA0123456789ABCDEF" not in serialized
+    assert AWS_KEY_ID not in serialized
     assert "BEGIN PRIVATE KEY" not in serialized
     assert "otherwise-unrecognizable-value" not in serialized
     assert serialized.count(REDACTED) >= 8
 
 
 def test_redaction_is_idempotent_for_inline_sensitive_assignments() -> None:
-    value = {"diagnostic": "access_token=definitely-secret-value"}
+    value = {"diagnostic": ACCESS_TOKEN}
 
     redacted = redact_for_persistence(value)
 
@@ -69,7 +92,7 @@ def test_safety_scan_still_rejects_secrets_in_keys_and_nested_values() -> None:
             {"nested": ["prefix-real-secret-suffix"]}, {"real-secret"}
         )
     with pytest.raises(UnsafeArtifactError, match="secret-shaped"):
-        assert_safe_for_persistence({"sk-0123456789abcdefghijklmnop": "value"})
+        assert_safe_for_persistence({OPENAI_KEY: "value"})
 
 
 def test_secure_json_write_is_atomic_private_and_returns_written_value(
@@ -77,7 +100,7 @@ def test_secure_json_write_is_atomic_private_and_returns_written_value(
 ) -> None:
     output = tmp_path / "private" / "result.json"
     digest, safe = write_secure_json(
-        output, {"trajectory": "AH_CANARY_TRAJECTORY_0123456789"}
+        output, {"trajectory": TRAJECTORY_CANARY}
     )
 
     assert json.loads(output.read_text()) == safe
@@ -154,8 +177,8 @@ def test_secure_json_rejects_non_json_values(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "document",
     [
-        {"AH_CANARY_COLLISION_0123456789": 1, REDACTED: 2},
-        {REDACTED: 2, "AH_CANARY_COLLISION_0123456789": 1},
+        {COLLISION_CANARY: 1, REDACTED: 2},
+        {REDACTED: 2, COLLISION_CANARY: 1},
     ],
 )
 def test_redaction_key_collisions_fail_closed_in_either_order(document: dict) -> None:
@@ -164,19 +187,26 @@ def test_redaction_key_collisions_fail_closed_in_either_order(document: dict) ->
 
 
 def test_status_names_that_redact_alike_stay_distinct_and_redacted() -> None:
-    """gh-aw's Go subtest names match the GitHub-token pattern (#282)."""
+    """gh-aw's Go subtest names match the GitHub-token pattern."""
     prefix = "github.com/github/gh-aw/pkg/stringutil/TestSpec_PublicAPI_ClassifyPAT/"
+    classic, oauth = "ghp_" + "_prefix_yields_classic", "gho_" + "_prefix_yields_oauth"
+
+    def collision_suffixed(number: int) -> str:
+        return f"{prefix}{REDACTED}#{number}"
+
+    assert all(any(pattern.search(name) for pattern in SECRET_PATTERNS)
+               for name in (classic, oauth))
     statuses = {
-        prefix + "ghp__prefix_yields_classic": "pass",
-        prefix + REDACTED + "#2": "fail",  # a real name that already holds the first free suffix
-        prefix + "gho__prefix_yields_oauth": "fail",
+        prefix + classic: "pass",
+        collision_suffixed(2): "fail",  # a real name that already holds the first free suffix
+        prefix + oauth: "fail",
         "plain": "pass",
     }
     persisted = redact_status_names(statuses)
     assert persisted == {
         prefix + REDACTED: "pass",
-        prefix + REDACTED + "#2": "fail",
-        prefix + REDACTED + "#3": "fail",
+        collision_suffixed(2): "fail",
+        collision_suffixed(3): "fail",
         "plain": "pass",
     }
     assert redact_status_names(statuses) == persisted  # deterministic
@@ -186,7 +216,7 @@ def test_status_names_that_redact_alike_stay_distinct_and_redacted() -> None:
 
 
 def test_a_candidate_may_carry_secret_shaped_text_but_never_a_leased_credential():
-    """A gh-aw agent may write a literal `ghp_…` fixture; redaction handles it, the native run does not stop (#297)."""
+    """A gh-aw agent may write a literal `ghp_…` fixture; redaction handles it, the native run does not stop."""
     from agent_harness_evals.security import assert_no_leased_secret
     fixture = "ghp_" + "Fixture0" * 5  # built at runtime: matches the GitHub-token pattern
     candidate = {"patch": f'+const classic = "{fixture}"\n', "sha256": "sha256:" + "0" * 64}

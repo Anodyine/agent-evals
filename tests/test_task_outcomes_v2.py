@@ -135,7 +135,7 @@ def _oversized(case_id: str) -> dict:
 
 
 def test_an_oversized_candidate_is_a_capability_zero() -> None:
-    """Owner decision (#282): a candidate over the size limit scores 0, it is not lost data."""
+    """A candidate over the size limit scores 0, it is not lost data (docs/attempt-output.md)."""
     outcome = _oversized("pass-on-time")
     assert outcome["primary_task_outcome"] == {
         "schema_version": "primary-task-outcomes-v2", "status": "failed", "score": 0,

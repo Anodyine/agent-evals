@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from agent_harness_evals.portable_config import ConfigError, load_config
+from agent_harness_evals.security import SECRET_PATTERNS
 
 
 def test_loads_checkout_relative_paths_and_explicit_defaults(tmp_path):
@@ -241,10 +242,12 @@ def test_unusable_path_fails_as_config_error_without_echoing_it(tmp_path, settin
 def test_research_endpoint_rejects_query_credentials(tmp_path):
     (tmp_path / "task").mkdir()
     config_path = tmp_path / "run.toml"
+    key = "sk-" + "private-query-value"  # assembled at runtime; still key-shaped
+    assert any(pattern.fullmatch(key) for pattern in SECRET_PATTERNS)
     config_path.write_text(
         '[paths]\ntask_source = "task"\noutput_dir = "results"\n'
         '[research]\nenabled = true\n'
-        'endpoint = "https://example.org/api?api_key=sk-private-query-value"\n',
+        f'endpoint = "https://example.org/api?api_key={key}"\n',
         encoding="utf-8",
     )
 

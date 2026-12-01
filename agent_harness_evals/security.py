@@ -70,8 +70,8 @@ def redact_status_names(statuses: Mapping[str, Any], secrets: Iterable[str] = ()
 
     A task's own test names can be secret-shaped, and distinct names can then
     redact to the same text. Each later colliding name takes the first free
-    `#2`, `#3`, ... suffix in the parser's order, so no status is dropped and no
-    name is persisted unredacted.
+    `#<n>` suffix, counting from 2, in the parser's order, so no status is
+    dropped and no name is persisted unredacted.
     """
     secret_values = frozenset(secret for secret in secrets if secret)
     cleaned: dict[str, Any] = {}
