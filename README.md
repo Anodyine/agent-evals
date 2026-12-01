@@ -6,6 +6,21 @@ Claude Code, OpenCode and Pi) as their own command-line tools on a task,
 captures the code they leave behind, and scores it with trusted tests that are hidden from the agents. 
 Neither the agent's exit status nor its own tests decide the score. 
 
+The harness was built for a larger private study, and its first comparison
+(Stage A) uses real issues from 25 public GitHub repositories in seven
+languages, from small libraries to large projects such as Polars and MUI X.
+The [task index](data/stage-a-task-index.json) lists each repository, revision
+and license. Because every fix is public, much of the work went into stopping
+the agents from looking up the answer. Each agent starts from the repository
+rebuilt as a single commit, with no history, remotes or tags. It runs in a
+container whose only route out is a proxy to its own model provider. Its
+built-in web search is turned off. Its only research tool drops GitHub from
+search results and refuses to fetch GitHub pages, and the harness checks the
+tool list each agent actually sends to its provider. This closes the direct
+route to the answer, but it can't rule out a fix the model saw in training or
+found copied elsewhere. This repository doesn't include those tasks or that
+containment, and no comparative result has been published.
+
 ```text
 task -> staged Git workspace -> native agent -> captured patch -> trusted verifier -> scored result
 ```
