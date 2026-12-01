@@ -105,7 +105,7 @@ account settings, credentials, unreleased research packages and redirects,
 and comparative outcomes are excluded. Owner-written material is MIT licensed;
 upstream-derived material retains its separate [notices](../THIRD_PARTY_NOTICES.md).
 
-The [publication gate](publication.md#current-publication-findings-and-final-gate)
+The [publication gate](publication.md#final-release-gate)
 requires a clean-checkout fixture run, schema validation, independent replay,
 and one authenticated native attempt on the release candidate. This case study
 describes the development edition. Publication depends on the owner's review of

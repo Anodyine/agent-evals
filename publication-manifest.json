@@ -40,7 +40,7 @@
         "path": "README.md",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "271d4dc4f368ac28d3701a5a96f6d1b0262a53b560fc193771ecc3cb79201a5e"
+      "sha256": "3f38fa578e705a25a69b9c351bc78c4ed3b03bd94fe4d890e3ccd5928149c232"
     },
     "SOURCE_REVISION": {
       "license": "MIT",
@@ -170,7 +170,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "8080c66045dcd7d03fae684c34bb4aa5a5434db893639f11c7722c23b8ba5478"
+      "sha256": "75ac855c3c7e579e08b878c974d9603651b3b1d343b404857489cb85fbc9bf79"
     },
     "agent_harness_evals/relayview_adapter.py": {
       "license": "MIT",
@@ -244,7 +244,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "e861c6b6e82ce8ceebcccbdbe508fef904044bf312a93675da43c01f70493b38"
+      "sha256": "eeb6ab56aa45b14d98802d9d5d16350906339181a832ab7cab46a2fd589ebd88"
     },
     "docs/attempt-output.md": {
       "license": "MIT",
@@ -258,14 +258,14 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "002f812e50678f9c21d30e80c7b9f1b0d0eb1f2b9eb8588bafcfcee20cbbc4c8"
+      "sha256": "69053bee81ec97635caec6513d0bb9cdbaf0858d7b96123142cbe210a2bc6c5e"
     },
     "docs/publication.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "57645b5063742a93054fcf3d8532000d48ef0071a39da04b5c1382aa212c537c"
+      "sha256": "93a4ef025d92d01d6d024ce097be139c4661d1ba27a67ef21c25151ed424c70c"
     },
     "fixtures/public-tasks/parse-duration-v1/correct.patch": {
       "license": "MIT",
@@ -420,6 +420,13 @@
       },
       "sha256": "fbc5175461590b5ff263185badadc9e48a246e46d453483d474923e1d08bfe18"
     },
+    "scripts/curate_history.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "0802059e8dabfce062d3c1b7cb1005ce06e9cfa25f849a40841da654371f19e4"
+    },
     "scripts/release_gate.py": {
       "license": "MIT",
       "origin": {
@@ -544,6 +551,13 @@
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
       "sha256": "06022b92d7097f6d57565b83dd40c1318939d5852cf156c3fd0a87c770d0373f"
+    },
+    "tests/test_curate_history.py": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "38b49cd602b61519b98e7d48a82a51b45a8ad07f3ca6298e270c30db015e7bf2"
     },
     "tests/test_native_process.py": {
       "license": "MIT",

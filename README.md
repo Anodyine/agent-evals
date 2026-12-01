@@ -31,7 +31,7 @@ Expected: preflight prints fixture identity JSON; the run prints primary status
 Dependency installation needs internet access on an uncached machine. For a
 repeatable clean-checkout check that validates the saved schemas and replays
 the candidate with the trusted verifier, see the
-[publication gate](docs/publication.md#current-publication-findings-and-final-gate).
+[publication gate](docs/publication.md#final-release-gate).
 
 For one live evaluation, follow [Codex installation and sign-in](#run-a-codex-attempt)
 below, then use the same commands with `AHE_ADAPTER=codex` and

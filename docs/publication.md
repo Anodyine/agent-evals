@@ -3,7 +3,9 @@
 Kyle Merritt maintains this edition and licenses the owner-written material
 under MIT. The Codex-derived patch remains Apache-2.0, and the task index grants
 no rights to the upstream material it references. See `THIRD_PARTY_NOTICES.md`.
-The edition has its own incremental history after its initial fresh root.
+The edition has its own incremental development history after its initial
+fresh root; its public history is curated from it (see
+[Curate the public lineage](#curate-the-public-lineage)).
 Changes are developed and reviewed here; the private harness supplies review
 inputs and is never merged or mirrored into this repository.
 
@@ -33,8 +35,8 @@ inputs and is never merged or mirrored into this repository.
    the entry's notes and the PR when one source path is insufficient.
 5. Review the entire diff, inventory and notices, commit them together, run
    focused checks on that exact head, and retain the audit receipt on the PR.
-   Repeat after any later change. Ordinary reviewed PRs preserve this history;
-   neither force-push a replacement release history nor import private refs.
+   Repeat after any later change. Ordinary reviewed PRs preserve the
+   development history; never force-push it or import private refs.
 
 `SOURCE_REVISION` identifies the original private extraction input. It is not
 an assertion that all current files match that revision. The manifest records
@@ -137,14 +139,93 @@ internal refs are not publication inputs, and `git push --mirror` is forbidden.
 If tags or additional refs are proposed, audit their objects and metadata as
 part of a separate explicit release review before including them.
 
-## Current publication findings and final gate
+## Curate the public lineage
 
-The development repository's reachable history contains excluded workflow
-files and private tracker references. A deletion at the tip leaves earlier
-versions reachable. The scanner also flags some synthetic examples. Review
-each finding against the publication boundary, independently of the manifest.
-The incremental development history remains the source of record. A decision
-to publish a separately curated lineage requires explicit owner approval.
+The development repository keeps its complete incremental history as the
+source of record, including workflow files, tracker-numbered merge messages,
+older fixture versions and personal commit identities. A deletion at the tip
+leaves those earlier versions reachable, so the development history is never
+published directly. The published history is an owner-approved rewritten
+lineage that `scripts/curate_history.py` builds from an exact development
+commit:
+
+- The edition root is kept unchanged, so the audit's root check holds.
+- Each first-parent step after the root, normally one reviewed merge, becomes
+  one snapshot of that step's tree. Paths in the audit's excluded classes are
+  removed, and their entries are dropped from that snapshot's
+  `publication-manifest.json`; every other manifest byte keeps its order.
+- Each snapshot is checked with the audit's own content rules, including the
+  private references. A snapshot with any finding merges into the next one, so
+  every clean boundary survives and no curated commit holds a flagged blob. If
+  the final snapshot still has findings, the builder reports the rule counts
+  and creates no branch.
+- A curated commit's subject is the source pull request title without tracker
+  numbers or branch names. A commit that absorbed earlier snapshots lists their
+  titles as bullets. Source message bodies, including review links, are
+  dropped. A title that names a URL, or a curated message or identity that
+  still matches an audit rule, fails the build instead of being published.
+- Every curated commit uses the given author and committer name and email, and
+  the author and committer dates of the last source commit it contains. The
+  same source, root and identity always give the same commit IDs.
+- Only Git objects and one new local branch are written. The builder never
+  fetches, pushes, or changes remotes, other refs, the index or the working
+  tree. It refuses an existing branch unless the branch already holds the
+  identical result.
+- The private receipt (mode 600) records the source commit and tree, each
+  curated commit and tree, which source commits each one absorbed and why (rule
+  names and counts only), the private reference file's count and digest, and
+  the SHA-256 of the builder's own source.
+
+The builder uses the same private reference file as the audit and refuses to
+run without it. In a clean development checkout at the exact commit to curate,
+first enter the approved publication email at this prompt:
+
+```sh
+printf 'Approved publication email: ' && read -r publication_email
+```
+
+Then, in the same shell, run:
+
+```sh
+(
+    set -eu
+    test -z "$(git status --porcelain)"
+    test -f "$AHE_PRIVATE_REFERENCES"
+    test -n "$publication_email"
+    source_commit=$(git rev-parse HEAD)
+    mkdir -p -m 700 .ahe-results
+    python -m scripts.curate_history --source "$source_commit" --branch publication/main \
+        --name 'Kyle Merritt' --email "$publication_email" \
+        --receipt ".ahe-results/curation-$source_commit.json"
+)
+```
+
+Exit 0 prints the curated commit and tree. Exit 1 reports why curation
+stopped or was refused (for example remaining findings, an unknown source or
+root, an existing branch at a different commit, or a receipt path that already
+exists), with rule counts but never matching content. Exit 2 means the
+repository or the private reference file could not be read. The builder checks
+content rules only; verify the result independently with the audit, which also
+checks the tip's inventory, digests and root:
+
+```sh
+git rev-list --parents publication/main | awk 'NF > 2' | wc -l
+git log --format='%an <%ae>|%cn <%ce>' publication/main | sort | uniq -c
+python -m agent_harness_evals.publication_audit --revision publication/main \
+    > ".ahe-results/curated-audit-$(git rev-parse publication/main).json"
+```
+
+The first command prints `0` for a linear lineage. The second lists the
+approved identity on every commit except the edition root. The audit must exit
+0 and record `"supplied": true` for the private references. Review the
+receipt's absorbed findings, then take the curated tip through the final
+release gate below. Keep the receipts private and never push the curated
+branch without the owner's approval.
+
+## Final release gate
+
+Run the following steps on a checkout of the curated tip, not the development
+history.
 
 ### Clean-checkout acceptance
 
@@ -207,7 +288,7 @@ artifacts for account details before sharing any excerpts.
 
 ### Final integrated release and owner approval
 
-1. Freeze the exact integrated commit. Review the README and case study
+1. Freeze the exact curated commit. Review the README and case study
    against the observed setup, run results, and publication status. Follow
    their links and heading anchors. Check the architecture, stated limits,
    license notices, and manifest against the reviewed tree.

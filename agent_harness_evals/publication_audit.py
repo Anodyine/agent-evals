@@ -41,22 +41,24 @@ def load_private_references(path: Path) -> tuple[re.Pattern, dict]:
                      'sha256': hashlib.sha256(data).hexdigest()}
 
 
-def _rules(data: bytes, private_matcher: re.Pattern | None = None) -> list[str]:
+def rules(data: bytes, private_matcher: re.Pattern | None = None) -> list[str]:
+    """Conservative text rules matched by one blob, path or commit object."""
     text = data.decode('utf-8', errors='replace')
-    rules = []
+    matched = []
     if any(pattern.search(text) for pattern in SECRET_PATTERNS):
-        rules.append('secret-shaped')
+        matched.append('secret-shaped')
     if HOME_DIRECTORY.search(text) or (
             private_matcher is not None and private_matcher.search(text)):
-        rules.append('private-reference')
+        matched.append('private-reference')
     if re.search(r'(?<!\w)#\d+\b|\bISSUE-\d+\b', text):
-        rules.append('tracker-reference')
+        matched.append('tracker-reference')
     if re.search(r'\b(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})\b|SHA256:[A-Za-z0-9+/]{43}', text):
-        rules.append('host-identity')
-    return rules
+        matched.append('host-identity')
+    return matched
 
 
-def _excluded(path: str) -> bool:
+def excluded(path: str) -> bool:
+    """Whether a path belongs to an excluded development-only or private class."""
     return path.startswith(EXCLUDED) or Path(path).name in EXCLUDED_FILES
 
 
@@ -67,9 +69,10 @@ def _git(repo: Path, *args: str) -> bytes:
     )
 
 
-def _tree(repo: Path, commit: str) -> dict[str, tuple[str, str]]:
+def tree_entries(repo: Path, tree_ish: str) -> dict[str, tuple[str, str]]:
+    """Map every recursive path of a commit or tree to its mode and object ID."""
     result = {}
-    for record in _git(repo, 'ls-tree', '-rz', commit).split(b'\0'):
+    for record in _git(repo, 'ls-tree', '-rz', tree_ish).split(b'\0'):
         if record:
             meta, path = record.split(b'\t', 1)
             mode, kind, oid = meta.decode().split()
@@ -77,7 +80,8 @@ def _tree(repo: Path, commit: str) -> dict[str, tuple[str, str]]:
     return result
 
 
-def _unique_object(pairs: list[tuple]) -> dict:
+def unique_object(pairs: list[tuple]) -> dict:
+    """JSON object hook that rejects duplicate keys."""
     result = {}
     for key, value in pairs:
         if key in result:
@@ -86,12 +90,8 @@ def _unique_object(pairs: list[tuple]) -> dict:
     return result
 
 
-def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
-          private_references: Path | None = None) -> dict:
-    """Audit committed bytes only; findings never include matching content."""
-    private_matcher, private_receipt = (
-        load_private_references(private_references) if private_references is not None
-        else (None, {'supplied': False, 'count': 0, 'sha256': None}))
+def check_history(repo: Path) -> None:
+    """Refuse histories that grafts or a shallow clone could misrepresent."""
     graft_path = _git(
         repo, 'rev-parse', '--path-format=absolute', '--git-path', 'info/grafts'
     ).decode().strip()
@@ -99,10 +99,38 @@ def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
         raise ValueError('Local grafts must not alter publication history')
     if _git(repo, 'rev-parse', '--is-shallow-repository').strip() == b'true':
         raise ValueError('Complete history required')
+
+
+def entry_findings(repo: Path, path: str, mode: str, oid: str,
+                   private_matcher: re.Pattern | None, blob_rules: dict) -> list[dict]:
+    """Findings for one tree entry; ``blob_rules`` caches content rules by blob ID."""
+    location = {'blob': oid, 'path_sha256': hashlib.sha256(path.encode()).hexdigest()}
+    findings = []
+    if excluded(path):
+        findings.append({'rule': 'excluded-path', **location})
+    for rule in rules(path.encode(), private_matcher):
+        findings.append({'rule': rule, **location, 'location': 'path'})
+    if mode not in {'100644', '100755'}:
+        findings.append({'rule': 'unsupported-mode', **location})
+        return findings
+    if oid not in blob_rules:
+        blob_rules[oid] = rules(_git(repo, 'cat-file', 'blob', oid), private_matcher)
+    for rule in blob_rules[oid]:
+        findings.append({'rule': rule, **location})
+    return findings
+
+
+def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
+          private_references: Path | None = None) -> dict:
+    """Audit committed bytes only; findings never include matching content."""
+    private_matcher, private_receipt = (
+        load_private_references(private_references) if private_references is not None
+        else (None, {'supplied': False, 'count': 0, 'sha256': None}))
+    check_history(repo)
     commit = _git(repo, 'rev-parse', '--verify', '--end-of-options', revision + '^{commit}').decode().strip()
-    tree = _tree(repo, commit)
+    tree = tree_entries(repo, commit)
     manifest_oid = tree[MANIFEST][1]
-    manifest = json.loads(_git(repo, 'cat-file', 'blob', manifest_oid), object_pairs_hook=_unique_object)
+    manifest = json.loads(_git(repo, 'cat-file', 'blob', manifest_oid), object_pairs_hook=unique_object)
     if manifest.get('version') != 1 or not isinstance(manifest.get('files'), dict):
         raise ValueError('Unsupported manifest')
     findings = []
@@ -142,26 +170,15 @@ def audit(repo: Path, revision: str, *, expected_root: str = EDITION_ROOT,
     blob_rules = {}
     for historical in commits:
         metadata = _git(repo, 'cat-file', 'commit', historical)
-        for rule in _rules(metadata, private_matcher):
+        for rule in rules(metadata, private_matcher):
             findings.append({'rule': rule, 'commit': historical, 'location': 'metadata'})
-        for path, (mode, oid) in _tree(repo, historical).items():
+        for path, (mode, oid) in tree_entries(repo, historical).items():
             identity = (path, mode, oid)
             if identity in scanned:
                 continue
             scanned.add(identity)
-            location = {'commit': historical, 'blob': oid,
-                        'path_sha256': hashlib.sha256(path.encode()).hexdigest()}
-            if _excluded(path):
-                findings.append({'rule': 'excluded-path', **location})
-            for rule in _rules(path.encode(), private_matcher):
-                findings.append({'rule': rule, **location, 'location': 'path'})
-            if mode not in {'100644', '100755'}:
-                findings.append({'rule': 'unsupported-mode', **location})
-                continue
-            if oid not in blob_rules:
-                blob_rules[oid] = _rules(_git(repo, 'cat-file', 'blob', oid), private_matcher)
-            for rule in blob_rules[oid]:
-                findings.append({'rule': rule, **location})
+            findings.extend({**finding, 'commit': historical} for finding in entry_findings(
+                repo, path, mode, oid, private_matcher, blob_rules))
     return {'audit_tool_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
             'secret_rules_sha256': hashlib.sha256(Path(__file__).with_name('security.py').read_bytes()).hexdigest(),
             'commits_scanned': len(commits), 'commit': commit, 'tree': _git(repo, 'rev-parse', commit + '^{tree}').decode().strip(),
