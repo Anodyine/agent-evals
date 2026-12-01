@@ -46,7 +46,7 @@ IMAGE = re.compile(r"!\[[^\[\]]*\]" + TARGET)
 DEFINITION = re.compile(r"^ {0,3}\[[^\]]+\]:\s*(?P<target><[^>]*>|\S+)", re.MULTILINE)
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # The reader-facing documents whose marked blocks run, in reading order.
-RUNNABLE_DOCUMENTS = ("README.md",)
+RUNNABLE_DOCUMENTS = ("README.md", "docs/examples.md")
 
 
 class DocCheckError(ValueError):
@@ -151,7 +151,7 @@ def extract_blocks(file: str, text: str) -> list[Block]:
 
 def documented_blocks(root: Path) -> list[Block]:
     """The marked blocks of the reader-facing documents, in reading order."""
-    return [block for name in RUNNABLE_DOCUMENTS
+    return [block for name in RUNNABLE_DOCUMENTS if (root / name).is_file()
             for block in extract_blocks(name, (root / name).read_text(encoding="utf-8"))]
 
 

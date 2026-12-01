@@ -150,8 +150,8 @@ def test_the_repository_documentation_links_resolve():
 
 def test_the_repository_marks_its_provider_free_getting_started_blocks():
     names = [b.name for b in check_docs.documented_blocks(ROOT)]
-    for expected in ["quickstart", "toy", "configure", "stage-and-verify", "score-your-edit",
-                     "fixture-attempt", "research-fixture"]:
+    for expected in ["quickstart", "stage-and-verify", "stage", "score-your-edit",
+                     "fixture-attempt", "toy", "configure", "research-fixture"]:
         assert expected in names
 
 

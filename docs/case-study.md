@@ -76,15 +76,15 @@ is no evidence of a completed benchmark or a measured performance advantage.
 
 ## What a reader can run
 
-Start with the [clean-checkout quickstart](../README.md#quickstart-public-evaluation).
+Start with the [clean-checkout quickstart](../README.md#quickstart).
 It installs locked dependencies, copies the portable TOML configuration,
 preflights the setup, and runs the public task using the provider-free fixture.
 Configuration accepts environment and explicit overrides without source edits;
 machine paths and credentials remain separate from experimental identity.
 
-For a live attempt, follow the [Codex installation and sign-in instructions](../README.md#run-a-codex-attempt),
+For a live attempt, follow the [Codex installation and sign-in instructions](live-agents.md#codex),
 then select that adapter and run the same preflight and public-task commands.
-The README also provides OpenCode, Claude Code, and Pi setup. Supply your own
+[Run a live agent](live-agents.md) also covers OpenCode, Claude Code, and Pi. Supply your own
 supported subscription sign-in file outside the checkout; API keys are not
 supported by these arms. Native runs use your account's quota and may incur
 charges. Preflight makes no provider call and cannot prove reachability,

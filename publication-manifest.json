@@ -119,7 +119,7 @@
         "path": ".gitignore",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "7288770ee9bd2a9a284082fa1dd09a73666c758e466d373ddca7f58c231394b6"
+      "sha256": "c742f366250a072162eb25965e3d2a93869399cb70efba7ff6a92b5377875453"
     },
     "LICENSE": {
       "license": "MIT",
@@ -144,7 +144,7 @@
         "path": "README.md",
         "revision": "f1e23d5488f5e8c8b298a134c2ca0701ff2e05ae"
       },
-      "sha256": "d7354869b3ca49d7c83517da4b448cfd0e46e383d6d0c6c5e64b7422c65c3cdd"
+      "sha256": "759f8add03361656c104feae1c667c4b84fbb2a9ce2ea6648fd8886823b0feb7"
     },
     "SOURCE_REVISION": {
       "license": "MIT",
@@ -355,21 +355,42 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "8c6d877dbe3d41812af2e863ee026a6bdd148a4123e93982bb6a9a2ff7a5b2df"
+      "sha256": "1f641e6ec391d4c6d34a11ec9def8e9a1f99fa46e928989f362ade3bf923f7f5"
     },
     "docs/case-study.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "69053bee81ec97635caec6513d0bb9cdbaf0858d7b96123142cbe210a2bc6c5e"
+      "sha256": "bbdc9eeababdab4ede4b922e550b25e46969db8894aa46be5aaeea202f130685"
+    },
+    "docs/configuration.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "bc8d021cfbcdab385a66a041ab3992bb56ea7a3543d4461ddfdb8afc8bf70fb6"
+    },
+    "docs/examples.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "145ee1f7dbbb724af78e79957983b4e06cd474f1f1046511b94b37f188b02574"
+    },
+    "docs/live-agents.md": {
+      "license": "MIT",
+      "origin": {
+        "kind": "edition-authored"
+      },
+      "sha256": "9fbb4af3269c9ca5b617895d8a63e2f48da54e789a29a05149bd1ff4a164bc43"
     },
     "docs/publication.md": {
       "license": "MIT",
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "0f50fd75d89876d37646d630a91f110fe6e133521b511919c5ec4ed2735a05ff"
+      "sha256": "54ab837e61f2b2b509ab63667b52ddca1c5c5e9d2248467c9eda67429f3353f0"
     },
     "fixtures/public-tasks/parse-duration-v1/correct.patch": {
       "license": "MIT",
@@ -522,7 +543,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "c6c8bcbbcb79e1c3eac39ea65c3c2053faf842fcf823ca4cb3d573d8d749dc94"
+      "sha256": "3f6e6da2d9fd5237dd5875dfb529cc9ba5e246ca1c0bd506ba41d7b422eb5e54"
     },
     "scripts/check_release_attempt.py": {
       "license": "MIT",
@@ -650,7 +671,7 @@
       "origin": {
         "kind": "edition-authored"
       },
-      "sha256": "7e9657e0c2c07bf02418d87d1baa23d06b5d9f239f9e303efb3dbcf724164c42"
+      "sha256": "5d124c39e2e953380f5aa1c16b8ac46bd2655401bf8d2d16ec3032080e147ded"
     },
     "tests/test_claude_code_adapter.py": {
       "license": "MIT",

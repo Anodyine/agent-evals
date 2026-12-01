@@ -168,8 +168,7 @@ error.
 `agent_harness_evals/codex_adapter.py` ports the private harness's Codex
 adapter. Its arm, `codex-gpt-5.6-sol`, is Codex 0.144.0 with model
 `gpt-5.6-sol` at `high` reasoning, provider `openai`, endpoint host
-`chatgpt.com`, and protocol `openai-responses`. README's
-[Run a Codex attempt](../README.md#run-a-codex-attempt) gives the installation
+`chatgpt.com`, and protocol `openai-responses`. [Run a live agent](live-agents.md#codex) gives the installation
 and sign-in.
 
 **Preflight.** Before an attempt, `codex --version` must print
@@ -239,7 +238,7 @@ edition.
 OpenCode adapter and its ChatGPT profile. Its arm, `opencode-gpt-5.6-sol`, is
 OpenCode 1.18.28 with model `gpt-5.6-sol` at `high` reasoning, provider
 `openai`, endpoint host `chatgpt.com`, and protocol `openai-responses`.
-README's [Run an OpenCode attempt](../README.md#run-an-opencode-attempt)
+[Run a live agent](live-agents.md#opencode)
 gives the installation and sign-in.
 
 **Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an
@@ -325,8 +324,10 @@ such as an SSH server on the host that accepts a key the user can read, can
 run a command outside the sandbox, where neither the write confinement nor the
 deadline applies. Run the edition in a container, virtual machine, or separate
 account when an agent must not see those files or reach those services.
-Bubblewrap needs Linux and unprivileged user namespaces; where it cannot set
-up the sandbox, preflight fails.
+Bubblewrap needs Linux and unprivileged user namespaces. Ubuntu 23.10 and later
+restrict those through AppArmor unless `bwrap` has a profile that allows them;
+the README's [prerequisites](../README.md#prerequisites) show one. Where
+bubblewrap cannot set up the sandbox, preflight fails.
 
 The private harness's research integration, its other OpenCode profiles, its
 transport observer, its session export, and its container sandbox are not
@@ -338,8 +339,7 @@ part of the edition.
 Claude Code adapter and its current Claude Code arm. Its arm,
 `claude-code-claude-opus-5-5`, is Claude Code 2.1.292 with model
 `claude-opus-5-5` at `high` effort, provider `anthropic`, endpoint host
-`api.anthropic.com`, and protocol `anthropic-messages`. README's
-[Run a Claude Code attempt](../README.md#run-a-claude-code-attempt) gives the
+`api.anthropic.com`, and protocol `anthropic-messages`. [Run a live agent](live-agents.md#claude-code) gives the
 installation and sign-in.
 
 **Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an
@@ -447,8 +447,7 @@ delivery, and its container sandbox are not part of the edition.
 adapter and its arm. Its arm, `pi-standard`, is Pi 0.85.0 (the
 `@earendil-works/pi-coding-agent` package) with model `gpt-5.6-sol` through
 Pi's `openai-codex` provider at `high` thinking, provider `openai`, endpoint
-host `chatgpt.com`, and protocol `openai-responses`. README's
-[Run a Pi attempt](../README.md#run-a-pi-attempt) gives the installation and
+host `chatgpt.com`, and protocol `openai-responses`. [Run a live agent](live-agents.md#pi) gives the installation and
 sign-in.
 
 **Preflight.** Bubblewrap's `bwrap` must be on the search path. Before an

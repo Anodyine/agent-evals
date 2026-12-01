@@ -292,7 +292,8 @@ branch without the owner's approval.
 `scripts/check_docs.py` keeps the reader-facing documentation honest. It checks
 that every relative link in `README.md` and `docs/**/*.md` resolves to a
 tracked file and that every `#anchor` matches a heading, using GitHub's heading
-slugs. It then runs the README's marked shell blocks in order, the way a
+slugs. It then runs the marked shell blocks of `README.md`, then
+`docs/examples.md`, in order, the way a
 first-time reader would, in a fresh clone of the current commit with a fresh
 home and an allowlisted environment. Each block runs with `sh -eu` in the
 checkout root.
@@ -357,8 +358,8 @@ there. Use a new receipt directory when retrying.
 ### Qualify Codex live
 
 Use the same candidate in a clean disposable checkout without private mounts.
-Follow the README's [pinned Codex installation and dedicated ChatGPT
-sign-in](../README.md#run-a-codex-attempt) through the export of
+Follow the [pinned Codex installation and dedicated ChatGPT
+sign-in](live-agents.md#codex) through the export of
 `AHE_CODEX_BIN` and `AHE_CODEX_CREDENTIALS`. This uses provider quota and may
 incur charges. Run one arm, with the default ten-minute agent budget.
 

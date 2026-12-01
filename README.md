@@ -1,616 +1,401 @@
-# Agent Harness Evaluations: public source edition
+# Agent Evals: a harness that checks the agent's work
 
-This is a curated source edition of a private evaluation harness. The
-`SOURCE_REVISION` file identifies the original private extraction input.
-The edition develops through reviewed incremental changes after its own fresh
-root; it does not reproduce the private repository's commits or branches.
-See [maintaining and reviewing the edition](docs/publication.md) for provenance,
-porting, content and history audits, and the publication gate.
+Coding agents can report success, exit cleanly, or quietly weaken their own
+tests without fixing anything. This harness runs real coding agents (Codex,
+Claude Code, OpenCode and Pi) as their own command-line tools on a task,
+captures the code they leave behind, and scores it with trusted tests the
+agent never sees. Neither the agent's exit status nor its own tests decide the
+score.
 
-The included toy demonstrates the central evaluation seam: run a native
-process against a disposable workspace, then score its output with trusted
-behavioral checks outside the candidate's test suite. Its "agent" is a fixed
-local fixture. The toy makes no model or provider calls and its scores are **not**
-comparative benchmark results.
+```text
+task -> staged Git workspace -> native agent -> captured patch -> trusted verifier -> scored result
+```
 
-## Quickstart: public evaluation
+You can run the whole pipeline in about five minutes with a provider-free
+stand-in agent: no account, API key or Docker needed.
 
-Clone this repository using its clone URL, then run these commands from the
-checkout root. Requires Python 3.12+, Git and [uv](https://docs.astral.sh/uv/).
-The fixture needs no account, paid credentials, Docker, or provider network:
+**Worth a look**
+
+- **Independent verification.** The agent's final files become a patch. The
+  [trusted verifier](agent_harness_evals/task_verifier.py) applies it to a
+  fresh copy of the task and runs tests that were never in the agent's
+  workspace, in a separate process. A patch that only weakens the visible tests
+  [fails](#see-the-verifier-reject-a-shortcut).
+- **Real agents, not a re-implemented loop.** Each adapter, such as the
+  [Codex adapter](agent_harness_evals/codex_adapter.py), drives the real CLI at
+  a pinned version, with your own sign-in, inside the agent's own sandbox or
+  [bubblewrap](agent_harness_evals/bubblewrap.py).
+- **Failures are classified, not just counted.** A provider outage isn't
+  scored as the agent failing. The [attempt runner](agent_harness_evals/attempt.py)
+  separates transport, agent, verifier and infrastructure failures and records
+  them in [schema-validated results](schemas/trial-result-v2.schema.json).
+
+**Where to start**
+
+| If you have… | Do this |
+| --- | --- |
+| 5 minutes | Run the [quickstart](#quickstart). |
+| 10 minutes | Read the [case study](docs/case-study.md): the design and its limits. |
+| 30 minutes | Read the [attempt runner](agent_harness_evals/attempt.py), the [trusted verifier](agent_harness_evals/task_verifier.py), an [adapter](agent_harness_evals/codex_adapter.py) and the [result schema](schemas/trial-result-v2.schema.json). |
+| A ChatGPT or Claude subscription | [Run a live agent](#run-a-live-agent) on the same task. |
+
+This is a source edition of a private research harness, published to show how
+it works. It includes one public task and operational qualification of each
+agent: it shows each path works. It contains **no benchmark results** and
+compares no agents or models.
+
+## Prerequisites
+
+| Requirement | Quickstart and task | Test suite | Live agents | Inspect example |
+| --- | --- | --- | --- | --- |
+| Linux | yes | yes | yes | yes |
+| Python 3.12+ and Git | yes | yes | yes | yes |
+| uv | yes | yes | yes | yes |
+| bubblewrap | | for the sandbox tests | OpenCode, Claude Code, Pi | |
+| Node.js 22.19+ and npm | | | yes | |
+| Docker | | | | yes |
+| Internet access | first install only | first install only | yes | first install only |
+| A ChatGPT or Claude subscription | | | yes | |
+
+**Platforms.** Tested on Ubuntu 24.04 LTS (the official cloud image, as a new
+non-root user) and on CachyOS, an Arch-based distribution, both on x86_64. Other Linux
+distributions should work but are untested. macOS and Windows, including WSL,
+are untested. The live agents that use bubblewrap need Linux.
+
+**Disk and network.** The locked Python environment takes about 230 MB per
+checkout, and the four live agents' CLIs about 1.1 GB together. The first
+`uv sync` downloads dependencies from the public package index; later runs
+work offline. The test suite needs some free space in `/tmp`.
+
+The commands below are for Ubuntu and Debian. Each tool's own instructions
+cover other systems.
+
+**Python 3.12+, Git and curl** ([Python](https://www.python.org/downloads/),
+[Git](https://git-scm.com/downloads)). Ubuntu 24.04 ships Python 3.12 as
+`python3`; there is no `python` command, and these docs don't need one.
+
+<!-- doc-check: install-base skip="installs system packages with sudo" -->
+```sh
+sudo apt-get update
+sudo apt-get install -y python3 git curl
+```
+
+<!-- doc-check: check-base expect="Python 3." expect="git version" -->
+```sh
+python3 --version
+git --version
+```
+
+These print `Python 3.12.3` (or any 3.12 or later) and `git version 2.43.0` (or
+later).
+
+**uv** ([installation](https://docs.astral.sh/uv/getting-started/installation/)).
+The installer puts `uv` in `~/.local/bin`. The second line makes the current
+shell find it; a new terminal finds it on its own.
+
+<!-- doc-check: install-uv skip="installs uv into the user's home" -->
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+. "$HOME/.local/bin/env"
+```
+
+<!-- doc-check: check-uv expect="uv " -->
+```sh
+uv --version
+```
+
+This prints `uv 0.13.10` or later.
+
+**bubblewrap** ([project](https://github.com/containers/bubblewrap)), only for
+the OpenCode, Claude Code and Pi agents and the sandbox tests. Ubuntu 23.10
+and later block the user namespaces bubblewrap needs, through AppArmor, so
+installing the package isn't enough there. This profile lets `bwrap` itself
+create them:
+
+<!-- doc-check: install-bubblewrap skip="installs a system package and an AppArmor profile with sudo" -->
+```sh
+sudo apt-get install -y bubblewrap
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+
+  include if exists <local/bwrap>
+}
+EOF
+sudo apparmor_parser -r /etc/apparmor.d/bwrap
+```
+
+Skip the AppArmor part on Debian and on Ubuntu 22.04 or older. Then check that
+bubblewrap can really create a sandbox (`bwrap --version` alone doesn't
+show that):
+
+<!-- doc-check: check-bubblewrap skip="needs Linux bubblewrap; the test suite covers the sandbox" -->
+```sh
+bwrap --ro-bind / / --unshare-pid -- true && echo "bubblewrap works"
+```
+
+It prints `bubblewrap works`. On Ubuntu without the profile it fails with
+`bwrap: setting up uid map: Permission denied`.
+
+**Node.js 22.19+ and npm**, only for the live agents. Ubuntu's own `nodejs`
+package is version 18, which is too old for Pi. Install Node 22 with
+[nvm](https://github.com/nvm-sh/nvm), as [nodejs.org](https://nodejs.org/en/download)
+suggests:
+
+<!-- doc-check: install-node skip="installs nvm and Node into the user's home" -->
+```sh
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
+. "$HOME/.nvm/nvm.sh"
+nvm install 22
+```
+
+<!-- doc-check: check-node skip="Node is needed only for the live agents" -->
+```sh
+node --version
+npm --version
+```
+
+These print `v22.19.0` or later and `10` or later.
+
+**Docker**, only for the [Inspect example](docs/examples.md#the-same-toy-in-inspect-ai)
+([Docker Engine on Ubuntu](https://docs.docker.com/engine/install/ubuntu/)).
+Ubuntu's `docker.io` package works. Add yourself to the `docker` group, then log
+out and back in:
+
+<!-- doc-check: install-docker skip="installs a system package and changes groups with sudo" -->
+```sh
+sudo apt-get install -y docker.io
+sudo usermod -aG docker "$USER"
+```
+
+<!-- doc-check: check-docker skip="Docker is needed only for the Inspect example" -->
+```sh
+docker run --rm hello-world
+```
+
+It prints `Hello from Docker!`.
+
+## Quickstart
+
+Clone the repository and run the public task with the provider-free fixture
+agent. You need Python 3.12+, Git and uv from [Prerequisites](#prerequisites).
+
+<!-- doc-check: clone skip="the check already runs in a fresh clone" -->
+```sh
+git clone https://github.com/Anodyine/agent-evals.git
+cd agent-evals
+```
 
 <!-- doc-check: quickstart expect='"arm_id": "fixture"' expect='"status": "passed"' expect='"score": 1' -->
 ```sh
 uv sync --locked
-cp config.example.toml config.toml
+cp -n config.example.toml config.toml
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
 ```
 
-Expected: preflight prints fixture identity JSON; the run prints primary status
-`passed`, score `1`, and paths to independently scored result and trace files.
-Dependency installation needs internet access on an uncached machine. For a
-repeatable clean-checkout check that validates the saved schemas and replays
-the candidate with the trusted verifier, see the
-[publication gate](docs/publication.md#final-release-gate).
+`uv sync` installs the locked dependencies into `.venv`. `cp -n` copies the
+example configuration unless you already have a `config.toml`. `preflight`
+checks your setup without calling any provider and prints which agent is
+selected:
 
-For one live evaluation, follow [Codex installation and sign-in](#run-a-codex-attempt)
-below, then use the same commands with `AHE_ADAPTER=codex` and
-`AHE_CODEX_CREDENTIALS` exported as shown there. No source edits are needed.
-The other arms use the same preflight/run commands after their linked setup:
-
-| Arm and setup | Pinned CLI | Credential environment variable (file path only) | Live prerequisites |
-| --- | --- | --- | --- |
-| [Codex](#run-a-codex-attempt) | 0.144.0 | `AHE_CODEX_CREDENTIALS`: private `auth.json` from ChatGPT login | ChatGPT account with model access and available quota; provider internet |
-| [OpenCode](#run-an-opencode-attempt) | 1.18.28 | `AHE_OPENCODE_CREDENTIALS`: private `auth.json` from OpenCode ChatGPT login | Linux, bubblewrap, ChatGPT model access/quota; provider internet |
-| [Claude Code](#run-a-claude-code-attempt) | 2.1.292 | `AHE_CLAUDE_CODE_CREDENTIALS`: private `.credentials.json` from subscription login | Linux, bubblewrap, Claude subscription with inference access/quota; provider internet |
-| [Pi](#run-a-pi-attempt) | 0.85.0 | `AHE_PI_CREDENTIALS`: private `auth.json` with only `openai-codex` OAuth | Linux, bubblewrap, Node ≥22.19, ChatGPT Plus/Pro model access/quota; provider internet |
-
-Native runs consume your account's quota and may incur charges under its plan;
-there is no harness cost estimate or spending cap. Install/login also need internet.
-API keys are not supported by these arms. Keep credentials outside the checkout,
-mode 0600; environment settings contain paths, never token values.
-
-Preflight checks Git, the effective public task source, configuration, and the
-selected native tool's pinned version and credential. It makes no provider call
-and writes no attempt artifacts. The public source defaults to bundled `tasks/`;
-use global `--source` before `preflight` or `run` to select another public source.
-`paths.task_source` is separately checked as an existing directory for the toy;
-it does not select the attempt CLI's source. Failures exit 2 with requirement
-names and omit credential values and supplied paths. Success reports only arm
-identity. Preflight cannot establish provider reachability, remaining quota or
-live model access; a live run can still fail authentication or transport.
-Adapter contract tests use stand-ins. The
-[live acceptance check](docs/publication.md#qualify-codex-live) records a
-provider-backed attempt and independently replays its candidate. See
-[output contracts and containment
-limits](docs/attempt-output.md), including credential redaction and the fact
-that native sandboxes do not confine reads.
-
-## Run the toy
-
-Requires Python 3.12 or newer. From a clean checkout:
-
-<!-- doc-check: toy expect='"score": 1' expect='"score": 0' -->
-```sh
-python -m toy_harness.run --submission correct
-python -m toy_harness.run --submission unchanged
+```json
+{"arm_id": "fixture", "harness": "fixture", "version": "1"}
 ```
 
-The JSON results have scores 1 and 0, respectively. `native_process_exit: 0`
-records the local fixture process exit, while `verifier` records independent
-behavioral checks. Candidate edits to the visible tests cannot change those
-trusted cases.
+`run` stages the task, runs the fixture agent, captures its patch, scores it
+with the trusted tests and prints a summary:
 
-## Configure a checkout
-
-The provider-free toy can also use user-owned paths without editing source:
-
-<!-- doc-check: configure expect='"submission": "correct"' expect='"score": 1' -->
-```sh
-cp config.example.toml config.toml
-python -m toy_harness.run --config config.toml --submission correct
+```json
+{"failures": [],
+ "primary": {"reason": "verifier_passed", "score": 1, "status": "passed"},
+ "result": ".../.ahe-results/attempts/<trial-id>/result.json",
+ "trace": ".../.ahe-results/attempts/<trial-id>/trace.json"}
 ```
 
-This reads `toy_task/seed` and writes `.ahe-results/toy-result.json` in a
-private output directory. The example uses the `fixture` adapter and disabled
-research, so it needs no credentials or private services. `config.toml` and
-`.ahe-results/` are ignored by Git.
+`score` is the trusted verifier's verdict: 1 for passing, 0 for failing.
+The attempt directory holds the full record: `result.json` (the outcome, with
+the digests of the other files), `trace.json` (phase times and classified failures), `lifecycle.json` (what
+happened to the agent's process), `verifier.json` (each trusted test) and
+`candidate.json` (the scored patch). See [attempt output](docs/attempt-output.md)
+for every file and field.
 
-The configuration loader accepts the following settings:
+## Try the task yourself
 
-| TOML setting | Environment override | Meaning and default |
-| --- | --- | --- |
-| `paths.task_source` | `AHE_TASK_SOURCE` | Required existing task directory |
-| `paths.output_dir` | `AHE_OUTPUT_DIR` | Required output directory, created private (mode 0700) with any missing parents on first write; an existing output directory must not be a symlink or be accessible by group or others |
-| `run.adapter` | `AHE_ADAPTER` | `fixture` by default; `codex` selects the Codex arm, `opencode` the OpenCode arm, `claude-code` the Claude Code arm, and `pi` the Pi arm for the attempt runner |
-| `install.codex` | `AHE_CODEX_BIN` | Optional executable path |
-| `install.opencode` | `AHE_OPENCODE_BIN` | Optional executable path |
-| `install.claude-code` | `AHE_CLAUDE_CODE_BIN` | Optional executable path |
-| `install.pi` | `AHE_PI_BIN` | Optional executable path |
-| `credentials.codex` | `AHE_CODEX_CREDENTIALS` | Optional path to a Codex `auth.json`; it must be a regular file that group and others cannot access |
-| `credentials.opencode` | `AHE_OPENCODE_CREDENTIALS` | Optional path to an OpenCode `auth.json`; it must be a regular file that group and others cannot access |
-| `credentials.claude-code` | `AHE_CLAUDE_CODE_CREDENTIALS` | Optional path to a Claude Code `.credentials.json`; it must be a regular file that group and others cannot access |
-| `credentials.pi` | `AHE_PI_CREDENTIALS` | Optional path to a Pi `auth.json`; it must be a regular file that group and others cannot access |
-| `research.enabled` | `AHE_RESEARCH_ENABLED` | `false` by default; a TOML boolean, or `true`/`false` in any case from the environment |
-| `research.endpoint` | `AHE_RESEARCH_ENDPOINT` | Required when research is enabled: an HTTPS URL without embedded credentials, query, or fragment |
+The public task, `parse-duration-v1`, asks for a function that parses compact
+durations such as `1h30m`. The agent sees only
+`tasks/parse-duration-v1/workspace/` and the statement in
+[`prompt.md`](tasks/parse-duration-v1/prompt.md); the trusted tests in
+`verifier/` are never staged. These commands need only
+the uv environment from the quickstart.
 
-Paths are resolved relative to the TOML file, including paths supplied by
-environment variables. An empty environment variable counts as unset. An
-application may also pass explicit overrides to `load_config`, keyed
-`task_source`, `output_dir`, `adapter`, `research_enabled`,
-`research_endpoint`, `install_<adapter>` (such as `install_claude_code`), or
-`credentials_<adapter>` (`credentials_codex`, `credentials_opencode`,
-`credentials_claude_code`, or `credentials_pi`), with
-paths as strings or path objects; precedence is
-defaults, TOML, environment, then explicit overrides. An unknown section or
-setting is rejected without naming it; an unknown setting's message names its
-section.
-An invalid value fails with a message
-naming its setting, and the environment variable when one supplied the value.
-No message echoes a supplied path or URL. Adapter choice, install paths, and
-credentials are machine settings, separate from frozen experimental arm and
-corpus identity. The toy runner accepts only `fixture`. The attempt runner
-reads `run.adapter`, the install paths, and the credentials when given
-`--config` (see [Run a Codex attempt](#run-a-codex-attempt),
-[Run an OpenCode attempt](#run-an-opencode-attempt),
-[Run a Claude Code attempt](#run-a-claude-code-attempt), and
-[Run a Pi attempt](#run-a-pi-attempt)). Optional research is available through the explicit Python interface described
-below. Native attempts do not expose research tools.
+### See the verifier reject a shortcut
 
-An optional Inspect AI version of the same task is in
-`inspect_tasks/toy/task.py`. It requires Inspect AI 0.3.261 and Docker; the
-standard library toy above requires neither.
+The repository includes two candidate patches: a correct fix, and one that
+weakens the visible tests but leaves the bug.
 
-## Stage and verify a public task
-
-The `tasks/` directory is a public task source with one task,
-`parse-duration-v1`. Its trusted tests are kept apart from the files an agent
-sees. These commands need Python 3.12 and Git, and no private archive:
-
-<!-- doc-check: stage-and-verify expect='Parse compact duration strings' expect='"base_commit"' expect='"passed": true' expect='"passed": false' -->
+<!-- doc-check: stage-and-verify expect='"passed": true' expect='"passed": false' -->
 ```sh
-python -m agent_harness_evals.tasks list
-python -m agent_harness_evals.tasks stage parse-duration-v1 .ahe-workspaces/parse-duration-v1
-python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/correct.patch
-python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/visible-tests-only.patch
+uv run --locked python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/correct.patch
+uv run --locked python -m agent_harness_evals.tasks verify parse-duration-v1 fixtures/public-tasks/parse-duration-v1/visible-tests-only.patch
 ```
 
-`list` prints the task's ID, license, and title. `stage` creates a Git
-workspace holding only the agent's files at a fixed base commit, and prints
-JSON with that `base_commit` and the `workspace` path. The agent's statement
-is `tasks/parse-duration-v1/prompt.md`. The two `verify` commands score a
-correct candidate patch (`"passed": true`) and one that weakens the visible
-tests but leaves the bug (`"passed": false`). To score your own edits to the
-staged workspace:
+The first prints `"passed": true`, with each of the five trusted tests
+`passed`. The second prints `"passed": false`, and each trusted test is
+`error`, meaning the unchanged code raised an exception instead of returning
+a result. Its edited visible tests don't count. `verify` exits 0 either way;
+read `passed` for the verdict.
+
+### Score your own fix
+
+Stage a workspace holding only what an agent sees:
+
+<!-- doc-check: stage expect='"base_commit"' expect='"workspace": ".ahe-workspaces/parse-duration-v1"' -->
+```sh
+uv run --locked python -m agent_harness_evals.tasks stage parse-duration-v1 .ahe-workspaces/parse-duration-v1
+```
+
+It prints the workspace's base commit and path. Edit
+`.ahe-workspaces/parse-duration-v1/durations.py` to meet the
+[task statement](tasks/parse-duration-v1/prompt.md), and check it against the
+visible tests with `python3 -m unittest` inside that directory. Then score it
+with the trusted tests:
 
 <!-- doc-check: score-your-edit expect='"task_id": "parse-duration-v1"' -->
 ```sh
 git -C .ahe-workspaces/parse-duration-v1 add --all
 git -C .ahe-workspaces/parse-duration-v1 diff --cached --binary HEAD > candidate.patch
-python -m agent_harness_evals.tasks verify parse-duration-v1 candidate.patch
+uv run --locked python -m agent_harness_evals.tasks verify parse-duration-v1 candidate.patch
 ```
 
-`.ahe-workspaces/` and `candidate.patch` are ignored by Git. See
-[tasks/README.md](tasks/README.md) for the task format, the verifier's
-contract and limits, and the task's license and provenance.
+Until you edit it, the code fails the trusted tests. `.ahe-workspaces/` and
+`candidate.patch` are ignored by Git. [tasks/README.md](tasks/README.md)
+describes the task format, the verifier's contract and its limits.
 
-## Run a fixture attempt
+### Other fixture behaviours
 
-An attempt takes a task through the whole path a native agent will: stage,
-native process, capture of the agent's patch, the trusted verifier, and a
-result record. The edition's native agent is a provider-free fixture process
-that applies a fixed patch or fails in a scripted way. The runner validates
-its output against the published schemas, so it needs the locked environment:
+The fixture agent can also misbehave in scripted ways, to show how each
+outcome is recorded:
 
 <!-- doc-check: fixture-attempt expect='"failures": []' expect='"status": "passed"' -->
 ```sh
-uv sync --locked
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --fixture correct
 ```
 
-It prints a summary with a passed primary outcome and no failures, and writes
-the result, trace, lifecycle evidence, verifier report, and candidate under
-`.ahe-results/attempts/<trial-id>/`. Other fixture behaviors weaken only the
-visible tests, leave the task unchanged, or end in a transport or agent
-failure. An attempt is operational qualification, not a
-comparative benchmark result. See
-[attempt output and failure taxonomy](docs/attempt-output.md) for the output
-contract, the failure classes, and the runner's limits.
+`--fixture` takes `correct` (the default), `visible-tests-only` and
+`unchanged` (both scored 0), `transport-error` (an `unknown` outcome with a
+`transport` failure, kept out of the score), `crash`, `hang` (use
+`--agent-seconds 2`), `leak` and `report-environment`.
+[Attempt output](docs/attempt-output.md#failure-taxonomy) explains how each
+outcome and failure class is recorded.
 
-## Run a Codex attempt
+## Run a live agent
 
-The Codex adapter runs OpenAI's Codex CLI as the native agent, through the
-same stage, capture, and trusted verifier as the fixture. Its arm is the
-private harness's Codex profile, `codex-gpt-5.6-sol`: Codex 0.144.0 with model
-`gpt-5.6-sol` at `high` reasoning, signed in with a ChatGPT account. A run
-calls OpenAI with your account and uses its quota. The edition's tests drive
-the adapter with a stand-in for `codex` and never call a provider. An attempt
-is operational qualification, not a comparative benchmark result.
+Each live agent uses the same commands as the quickstart, with four
+settings: which agent, where its pinned CLI is, its sign-in file, and a
+private directory for the results.
+[Run a live agent](docs/live-agents.md) has each agent's install and sign-in
+steps.
 
-Codex runs on your host as you. The adapter has Codex's own sandbox confine
-the commands Codex runs to writing the workspace, without network access, but
-those commands can still read whatever you can, including this checkout's
-trusted tests. Run the edition in a container, virtual machine, or separate
-account when that matters; see
-[the runner's limits](docs/attempt-output.md#limits).
+| Agent | Pinned CLI | Sandbox | Sign-in | Needs |
+| --- | --- | --- | --- | --- |
+| [Codex](docs/live-agents.md#codex) | 0.144.0 | Codex's own | ChatGPT (`codex login`) | Node.js 22.19+ |
+| [OpenCode](docs/live-agents.md#opencode) | 1.18.28 | bubblewrap | ChatGPT (`opencode auth login`) | Node.js 22.19+, bubblewrap |
+| [Claude Code](docs/live-agents.md#claude-code) | 2.1.292 | bubblewrap | Claude subscription (`claude auth login`) | Node.js 22.19+, bubblewrap |
+| [Pi](docs/live-agents.md#pi) | 0.85.0 | bubblewrap | ChatGPT Plus or Pro (`/login`) | Node.js 22.19+, bubblewrap |
 
-Install the pinned Codex from the official `@openai/codex` npm package (this
-needs Node.js and npm), into its own prefix so it leaves any other Codex alone:
+For Codex, after its install and sign-in, in the same shell:
 
+<!-- doc-check: live-codex skip="needs a ChatGPT sign-in and uses provider quota" -->
 ```sh
-npm install --prefix "$HOME/.ahe-codex-cli" @openai/codex@0.144.0
-export AHE_CODEX_BIN="$HOME/.ahe-codex-cli/node_modules/.bin/codex"
-"$AHE_CODEX_BIN" --version
-```
-
-The last command prints `codex-cli 0.144.0`, the version preflight requires.
-The same release is on
-[Codex's GitHub releases](https://github.com/openai/codex/releases).
-Without `install.codex` or `AHE_CODEX_BIN`, the adapter uses the `codex` on
-your search path.
-
-Sign in once into a Codex home kept for this edition, apart from your own
-Codex settings. `codex login` opens a browser for the ChatGPT sign-in; add
-`--device-auth` on a host without one:
-
-```sh
-mkdir -p -m 700 "$HOME/.ahe-codex"
-CODEX_HOME="$HOME/.ahe-codex" "$AHE_CODEX_BIN" login -c cli_auth_credentials_store=file
-export AHE_CODEX_CREDENTIALS="$HOME/.ahe-codex/auth.json"
-```
-
-This writes your sign-in tokens to `$HOME/.ahe-codex/auth.json`; nothing in
-the checkout holds a credential. Only a ChatGPT sign-in is accepted: an API
-key would reach a different endpoint than the arm records. Then select the
-arm, check it, and run it:
-
-```sh
-cp config.example.toml config.toml
 export AHE_ADAPTER=codex AHE_OUTPUT_DIR=.ahe-results/attempts
-uv sync --locked
+export AHE_CODEX_BIN="$HOME/.ahe-codex-cli/node_modules/.bin/codex"
+export AHE_CODEX_CREDENTIALS="$HOME/.ahe-codex/auth.json"
 uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
 uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
 ```
 
-`preflight` prints the arm's ID, harness, and version once
-`codex --version` reports 0.144.0 and the credential is a ChatGPT sign-in; it
-calls no provider. `run` preflights the same way, then prints the attempt
-summary. Instead of the environment variables, `config.toml` can set
-`run.adapter`, `install.codex`, and `credentials.codex`. With `--config`, the
-task source and the output directory remain the command's own arguments.
-The configuration's `paths.output_dir` is still checked, and must be private:
-`AHE_OUTPUT_DIR` points it at the attempt directory, which the runner creates
-private, so a `.ahe-results` made readable to others outside the runner does
-not stop the run. See
-[the Codex adapter](docs/attempt-output.md#codex-adapter) for what an attempt
-records.
+A live run calls the provider with your account and uses your quota; it may
+incur charges under your plan, and there is no cost estimate or spending cap.
+API keys aren't supported. Keep sign-in files outside the checkout, readable
+only by you; settings hold their paths, never their contents. Each agent
+runs on your machine as you: its sandbox limits what it can write, not what
+it can read. Use a virtual machine or a separate account when that matters
+(see the [runner's limits](docs/attempt-output.md#limits)).
 
-## Run an OpenCode attempt
+## Run the tests
 
-The OpenCode adapter runs the OpenCode CLI as the native agent, through the
-same stage, capture, and trusted verifier as the fixture. Its arm is the
-private harness's OpenCode profile, `opencode-gpt-5.6-sol`: OpenCode 1.18.28
-with model `gpt-5.6-sol` at `high` reasoning, signed in with a ChatGPT account
-through OpenCode's own sign-in. A run calls OpenAI with your account and uses
-its quota. The edition's tests drive the adapter with a stand-in for
-`opencode` and never call a provider. An attempt is operational
-qualification, not a comparative benchmark result.
-
-OpenCode runs on your host as you and has no sandbox of its own, so the
-adapter runs it in [bubblewrap](https://github.com/containers/bubblewrap),
-which works on Linux only. There OpenCode and every command it runs can write
-only the workspace, the attempt's private home, and a fresh `/tmp`, and the
-services listening under `/run`, such as your session's bus on most hosts,
-are hidden from them. They can still read whatever you can, including this
-checkout's trusted tests and your SSH keys, and they share your network, which
-OpenCode needs to reach the provider. So a service that acts as you and that
-they can still reach, such as an SSH server on this host, an X server, or a
-socket outside `/run`, can run a command for them outside the sandbox, where
-neither its write limit nor the deadline applies. Run the edition in a
-container, virtual machine, or separate account when that matters; see
-[the runner's limits](docs/attempt-output.md#limits).
-
-Install bubblewrap from your distribution (the package is usually named
-`bubblewrap`); it needs unprivileged user namespaces, which most distributions
-allow. Then install the pinned OpenCode from the official `opencode-ai` npm
-package (this needs Node.js and npm), into its own prefix so it leaves any
-other OpenCode alone:
-
+<!-- doc-check: tests skip="runs the whole suite; the release gate runs it as its own step" -->
 ```sh
-bwrap --version
-npm install --prefix "$HOME/.ahe-opencode-cli" opencode-ai@1.18.28
-export AHE_OPENCODE_BIN="$HOME/.ahe-opencode-cli/node_modules/.bin/opencode"
-"$AHE_OPENCODE_BIN" --version
-```
-
-The last command prints `1.18.28`, the version preflight requires. The
-package's install script puts the native binary for your platform in place,
-so install without `--ignore-scripts`. Without `install.opencode` or
-`AHE_OPENCODE_BIN`, the adapter uses the `opencode` on your search path; it
-always uses the `bwrap` on your search path.
-
-Sign in once into a data directory kept for this edition, apart from your own
-OpenCode settings. The browser method opens a browser for the ChatGPT
-sign-in; use `--method "ChatGPT Pro/Plus (headless)"` on a host without one:
-
-```sh
-mkdir -p -m 700 "$HOME/.ahe-opencode"
-XDG_DATA_HOME="$HOME/.ahe-opencode" "$AHE_OPENCODE_BIN" auth login --provider openai --method "ChatGPT Pro/Plus (browser)"
-export AHE_OPENCODE_CREDENTIALS="$HOME/.ahe-opencode/opencode/auth.json"
-```
-
-This writes your sign-in tokens to `$HOME/.ahe-opencode/opencode/auth.json`;
-nothing in the checkout holds a credential. Only a ChatGPT sign-in for
-`openai` is accepted, and its access token must not have expired. An attempt
-gets a copy of the sign-in without its refresh token: OpenCode replaces the
-refresh token when it uses it, which would stop your own copy from signing
-in. When preflight reports an expired sign-in, run the sign-in again; an
-access token that expires during an attempt is recorded as an authentication
-failure. Then select the arm, check it, and run it:
-
-```sh
-cp config.example.toml config.toml
-export AHE_ADAPTER=opencode AHE_OUTPUT_DIR=.ahe-results/attempts
-uv sync --locked
-uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
-uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
-```
-
-`preflight` prints the arm's ID, harness, and version once `opencode
---version`, run in its sandbox, reports 1.18.28 and the credential is an
-unexpired ChatGPT sign-in; it calls no provider. `run` preflights the same
-way, then prints the attempt summary. Instead of the environment variables,
-`config.toml` can set `run.adapter`, `install.opencode`, and
-`credentials.opencode`; the output directory works as described for Codex
-above. See [the OpenCode adapter](docs/attempt-output.md#opencode-adapter) for
-what an attempt records.
-
-## Run a Claude Code attempt
-
-The Claude Code adapter runs Anthropic's Claude Code CLI as the native agent,
-through the same stage, capture, and trusted verifier as the fixture. Its arm
-is the private harness's Claude Code arm, `claude-code-claude-opus-5-5`:
-Claude Code 2.1.292 with model `claude-opus-5-5` at `high` effort, signed in
-with a Claude subscription through Claude Code's own sign-in, and without the
-private arm's research tools. A run calls Anthropic with your account and uses
-your subscription's limits; whether the model is available depends on your
-plan. The edition's tests drive the adapter with a stand-in for `claude` and
-never call a provider. An attempt is operational qualification, not a
-comparative benchmark result.
-
-Claude Code runs on your host as you. Its own sandbox would confine only the
-shell commands it runs, not its file edits, so the adapter runs all of Claude
-Code in the same [bubblewrap](https://github.com/containers/bubblewrap)
-sandbox as OpenCode, which works on Linux only. It confines Claude Code as it
-confines OpenCode: Claude Code and every command it runs can write only the
-workspace, the attempt's private home, and a fresh `/tmp`, and the services
-under `/run` are hidden from them. They can still read whatever you can and
-share your network, so a service that acts as you and that they can still
-reach can run a command for them outside the sandbox; see
-[Run an OpenCode attempt](#run-an-opencode-attempt) and
-[the runner's limits](docs/attempt-output.md#limits).
-
-Install bubblewrap as described for OpenCode. Then install the pinned Claude
-Code from the official `@anthropic-ai/claude-code` npm package (this needs
-Node.js and npm), into its own prefix so it leaves any other Claude Code
-alone:
-
-```sh
-bwrap --version
-npm install --prefix "$HOME/.ahe-claude-cli" @anthropic-ai/claude-code@2.1.292
-export AHE_CLAUDE_CODE_BIN="$HOME/.ahe-claude-cli/node_modules/.bin/claude"
-"$AHE_CLAUDE_CODE_BIN" --version
-```
-
-The last command prints `2.1.292 (Claude Code)`, the version preflight
-requires. The package's install script puts the native binary for your
-platform in place, so install without `--ignore-scripts`. Without
-`install.claude-code` or `AHE_CLAUDE_CODE_BIN`, the adapter uses the `claude`
-on your search path; it always uses the `bwrap` on your search path.
-
-Sign in once into a configuration directory kept for this edition, apart from
-your own Claude Code settings. `auth login` opens a browser for the Claude
-subscription sign-in:
-
-```sh
-mkdir -p -m 700 "$HOME/.ahe-claude"
-CLAUDE_CONFIG_DIR="$HOME/.ahe-claude" "$AHE_CLAUDE_CODE_BIN" auth login
-export AHE_CLAUDE_CODE_CREDENTIALS="$HOME/.ahe-claude/.credentials.json"
-```
-
-On Linux this writes your sign-in tokens to
-`$HOME/.ahe-claude/.credentials.json`; nothing in the checkout holds a
-credential. Only a Claude subscription sign-in with the inference scope is
-accepted, not an Anthropic Console sign-in or an API key, and its access token
-must not have expired. An attempt gets a copy of the sign-in without its
-refresh token, as the private arm leases it, so an attempt can neither mint
-new tokens nor rotate the one your own copy relies on. When preflight reports
-an expired sign-in, run the sign-in again; an access token that expires during
-an attempt is recorded as an authentication failure. Then select the arm,
-check it, and run it:
-
-```sh
-cp config.example.toml config.toml
-export AHE_ADAPTER=claude-code AHE_OUTPUT_DIR=.ahe-results/attempts
-uv sync --locked
-uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
-uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
-```
-
-`preflight` prints the arm's ID, harness, and version once `claude --version`,
-run in its sandbox, reports 2.1.292 and the credential is an unexpired
-subscription sign-in; it calls no provider. `run` preflights the same way,
-then prints the attempt summary. Instead of the environment variables,
-`config.toml` can set `run.adapter`, `install.claude-code`, and
-`credentials.claude-code`; the output directory works as described for Codex
-above. See [the Claude Code adapter](docs/attempt-output.md#claude-code-adapter)
-for what an attempt records.
-
-## Run a Pi attempt
-
-The Pi adapter runs the Pi coding agent CLI as the native agent, through the
-same stage, capture, and trusted verifier as the fixture. Its arm is the
-private harness's standard Pi arm, `pi-standard`: Pi 0.85.0 with model
-`gpt-5.6-sol` at `high` thinking, signed in with a ChatGPT account through
-Pi's own sign-in, and without the private arm's research tools. A run calls
-OpenAI with your account and uses its quota; Pi's ChatGPT sign-in needs a
-ChatGPT Plus or Pro subscription. The edition's tests drive the adapter with
-a stand-in for `pi` and never call a provider. An attempt is operational
-qualification, not a comparative benchmark result.
-
-Pi runs on your host as you and has no sandbox of its own, so the adapter
-runs it in the same [bubblewrap](https://github.com/containers/bubblewrap)
-sandbox as OpenCode and Claude Code, which works on Linux only. It confines
-Pi as it confines them: Pi and every command it runs can write only the
-workspace, the attempt's private home, and a fresh `/tmp`, and the services
-under `/run` are hidden from them. They can still read whatever you can and
-share your network, so a service that acts as you and that they can still
-reach can run a command for them outside the sandbox; see
-[Run an OpenCode attempt](#run-an-opencode-attempt) and
-[the runner's limits](docs/attempt-output.md#limits).
-
-Install bubblewrap as described for OpenCode. Pi 0.85.0 needs Node.js 22.19
-or newer, and its `pi` command runs the `node` on your search path. Install
-the pinned Pi from the official `@earendil-works/pi-coding-agent` npm package
-into its own prefix, so it leaves any other Pi alone:
-
-```sh
-bwrap --version
-node --version
-npm install --prefix "$HOME/.ahe-pi-cli" @earendil-works/pi-coding-agent@0.85.0
-export AHE_PI_BIN="$HOME/.ahe-pi-cli/node_modules/.bin/pi"
-"$AHE_PI_BIN" --version
-```
-
-The last command prints `0.85.0`, the version preflight requires. Without
-`install.pi` or `AHE_PI_BIN`, the adapter uses the `pi` on your search path;
-it always uses the `bwrap` on your search path.
-
-Sign in once into a Pi directory kept for this edition, apart from your own
-Pi settings. Pi signs in from its interactive mode: start it, enter `/login`,
-choose ChatGPT Plus/Pro (Codex), and finish the sign-in in your browser. On a
-host without a browser, paste the final redirect URL into Pi's prompt instead.
-Then enter `/quit`:
-
-```sh
-mkdir -p -m 700 "$HOME/.ahe-pi"
-PI_CODING_AGENT_DIR="$HOME/.ahe-pi" "$AHE_PI_BIN"
-export AHE_PI_CREDENTIALS="$HOME/.ahe-pi/auth.json"
-```
-
-This writes your sign-in tokens to `$HOME/.ahe-pi/auth.json`; nothing in the
-checkout holds a credential. The file must hold the ChatGPT sign-in for
-`openai-codex` alone, since Pi would use any other sign-in it found there, so
-sign in to nothing else in that directory. Its access token must not have
-expired. An attempt gets a copy of the sign-in without its refresh token: Pi
-replaces the refresh token when it uses it, which would stop your own copy
-from signing in. When preflight reports an expired sign-in, sign in again; an
-access token that expires during an attempt is recorded as an authentication
-failure. Then select the arm, check it, and run it:
-
-```sh
-cp config.example.toml config.toml
-export AHE_ADAPTER=pi AHE_OUTPUT_DIR=.ahe-results/attempts
-uv sync --locked
-uv run --locked python -m agent_harness_evals.tasks preflight --config config.toml
-uv run --locked python -m agent_harness_evals.tasks run parse-duration-v1 .ahe-results/attempts --config config.toml
-```
-
-`preflight` prints the arm's ID, harness, and version once `pi --version`,
-run in its sandbox, reports 0.85.0 and the credential is an unexpired ChatGPT
-sign-in; it calls no provider. `run` preflights the same way, then prints the
-attempt summary. Instead of the environment variables, `config.toml` can set
-`run.adapter`, `install.pi`, and `credentials.pi`; the output directory works
-as described for Codex above. See [the Pi adapter](docs/attempt-output.md#pi-adapter)
-for what an attempt records, including why the adapter runs Pi in its JSON
-event mode where the private arm uses RPC mode.
-
-## What this edition contains
-
-Read the [technical case study](docs/case-study.md) for the engineering rationale,
-verification boundary, and current publication status.
-
-See [architecture and coverage](docs/architecture-and-coverage.md) for the
-current public components, planned additions, and explicit limits.
-
-- A synthetic task and deterministic provider free execution and verification.
-- A public task source with one owner-written task, `parse-duration-v1`, and
-  a trusted verifier that scores a candidate patch against hidden tests,
-  with the candidate's code contained in a separate process.
-- An attempt runner that takes a public task through a native process,
-  patch capture, and the trusted verifier to a schema-validated result and
-  trace, with a provider-free fixture agent and a published failure taxonomy.
-- A Codex native adapter with a pinned version probe, a user-supplied
-  ChatGPT sign-in, Codex's own command sandbox, and contract tests driven by
-  a deterministic stand-in for the `codex` executable.
-- An OpenCode native adapter with a pinned version probe, a user-supplied
-  ChatGPT sign-in, a bubblewrap sandbox, and contract tests driven by a
-  deterministic stand-in for the `opencode` executable.
-- A Claude Code native adapter with a pinned version probe, a user-supplied
-  Claude subscription sign-in, the same bubblewrap sandbox, and contract tests
-  driven by a deterministic stand-in for the `claude` executable.
-- A Pi native adapter with a pinned version probe, a user-supplied ChatGPT
-  sign-in, the same bubblewrap sandbox, and contract tests driven by a
-  deterministic stand-in for the `pi` executable.
-- Selected production source for native process recovery, evidence redaction,
-  conformance normalization and task outcome records, with focused tests and
-  JSON schemas. These modules are source examples from the private harness;
-  the private benchmark's provider routes and host setup are not present.
-- The source patch for an experimental Codex/Muse runtime, with separate
-  Apache 2.0 attribution. It does not include a built Codex binary.
-- A Stage A task index containing public repository IDs, pinned revisions and
-  upstream license identifiers only. It contains no task text, patches,
-  hidden tests, validation commands or per-arm results.
-
-The full benchmark's private task archive, run evidence, host configuration,
-credentials and comparative results are outside this edition. The task index
-is provenance for the selected public upstream work, not a runnable benchmark
-corpus. No complete comparative Stage A result is claimed here.
-
-## Inspect and focused checks
-
-Use the locked environment to run the module tests. Linux with working
-bubblewrap enables the native sandbox checks.
-
-```sh
-uv sync --locked
 uv run --locked pytest -q tests
 ```
 
-The optional Inspect form runs the same trusted cases in Docker. Use
-`python -m toy_harness.run` for the standard-library version. To run the
-Inspect form:
+All tests pass. On a desktop the suite takes about two minutes. Without
+working bubblewrap, 8 sandbox tests are skipped, each with the reason
+`needs a usable bubblewrap (bwrap)`; check bubblewrap as shown in
+[Prerequisites](#prerequisites). The tests never call a provider: the
+adapters are tested with stand-ins for each agent's CLI.
 
-```sh
-uv run --locked python -c 'from inspect_ai import eval as inspect_eval; from inspect_tasks.toy.task import provider_free_toy; logs = inspect_eval(provider_free_toy("correct"), model="mockllm/model", display="none"); print(logs[0].status, logs[0].samples[0].scores["independent_verifier"].value)'
-```
+## Troubleshooting
 
-The expected final line is `success 1`. Docker may download the public Python
-image on a new host.
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `python: command not found` | Ubuntu has only `python3`. | Use the commands as written here (`uv run --locked python …` or `python3`). |
+| `uv: command not found` right after installing uv | The current shell hasn't picked up `~/.local/bin`. | Run `. "$HOME/.local/bin/env"`, or open a new terminal. |
+| `bwrap: setting up uid map: Permission denied`, or preflight says `version probe in its sandbox exited with status 1` | Ubuntu 23.10+ blocks user namespaces for bubblewrap. | Add the AppArmor profile in [Prerequisites](#prerequisites). |
+| `npm install` of Pi fails, or Pi says it needs a newer Node | Ubuntu's `nodejs` is version 18. | Install Node 22 with nvm, as in [Prerequisites](#prerequisites). |
+| The Inspect example exits 1 with `failed to connect to the docker API` or `permission denied` | Docker isn't running, or you aren't in the `docker` group yet. | Install Docker, add yourself to the group, then log out and back in. |
+| Preflight says `a Codex arm needs credentials.codex` (or another agent's) | The install is fine; there is no sign-in yet. | Expected before signing in. Sign in and export the credential path. |
+| Preflight says `credentials.codex (from AHE_CODEX_CREDENTIALS) is not a usable path` | The variable points at a file that doesn't exist yet. | Sign in first, or unset the variable until you have. |
+| Preflight says a credential `must name a file private to the current user` | Others can read the sign-in file. | `chmod 600` the file. |
+| The visible-tests-only patch shows every test as `error` | Expected: the unchanged code raises an exception. | Nothing to fix; see [the shortcut example](#see-the-verifier-reject-a-shortcut). |
+| `uv sync --locked` fails on a new machine without internet | The first install downloads dependencies. | Connect once; later runs work offline. |
+
+## What's included
+
+- One public task, `parse-duration-v1`, with a trusted verifier that scores a
+  candidate patch against tests kept out of the agent's view.
+- The attempt runner, from staging to a schema-validated result and trace,
+  with a provider-free fixture agent and a published failure taxonomy.
+- Adapters for Codex, OpenCode, Claude Code and Pi, each with a pinned version
+  probe, a sandbox, and contract tests driven by a stand-in for the CLI.
+- Selected production modules from the private harness, for native process
+  recovery, evidence redaction, conformance normalization and task outcome
+  records, with their tests and JSON schemas.
+- Two [optional examples](docs/examples.md): a standard-library toy, also as an
+  Inspect AI task, and a provider-free research interface.
+- An attributed source patch for an experimental Codex runtime (no built
+  binary), and a reference-only index of public benchmark repositories.
+
+The private benchmark's tasks, hidden validators, run evidence, host setup,
+credentials and comparative results aren't included. The
+[architecture and coverage](docs/architecture-and-coverage.md) document lists
+the components and their limits.
+
+## Further reading
+
+- [Case study](docs/case-study.md): why the verifier is separate, and what the
+  edition does and doesn't claim.
+- [Architecture and coverage](docs/architecture-and-coverage.md): components
+  and limits.
+- [Attempt output and failure taxonomy](docs/attempt-output.md): every
+  artifact an attempt writes, and how failures are classified.
+- [Run a live agent](docs/live-agents.md): install and sign-in for each agent.
+- [Configuration and preflight](docs/configuration.md): every setting and
+  environment variable.
+- [Optional examples](docs/examples.md): the toy, Inspect AI and research.
+- [Maintaining the edition](docs/publication.md): provenance, the publication
+  audit, the curated public history and the release gate.
+
+This repository's public history is curated from the edition's development
+history; [maintaining the edition](docs/publication.md) explains how.
 
 ## License
 
-The owner-written material in this edition is MIT licensed, Copyright (c) 2026
-Kyle Merritt. See [LICENSE](LICENSE) and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the upstream patch and
-referenced repositories. These notices do not license third party material
-under MIT.
-
-## Optional research
-
-Research is disabled by default. All four native adapters and the public task
-run without research packages, redirects, credentials, or network services beyond
-the native provider itself. `research.enabled = true` is rejected by the attempt
-CLI: it cannot wire research tools into native products. The endpoint setting is
-validated configuration only; it does not initiate HTTP requests.
-
-The edition-authored `agent_harness_evals.research.Research` protocol exposes
-`search(query: str) -> ResearchResult`. Results have status `ok` with nonempty
-text, `unavailable` when no document exists, or `failed` for provider failure.
-Unsuccessful results carry no text. A deterministic provider-free example:
-
-<!-- doc-check: research-fixture expect="status='ok'" -->
-```sh
-uv run --locked python -c 'from agent_harness_evals.research import FixtureResearch; print(FixtureResearch().search("duration syntax"))'
-```
-
-Expected: an `ok` result describing duration units. An unknown query returns
-`unavailable`. These fixture documents are synthetic and are not search results
-or comparative benchmark evidence.
-
-Python callers enable their own implementation with
-`research_for(enabled=True, adapter_factory=...)`. Disabled calls never construct
-that factory. With no factory, enabled research returns unavailable. Factory
-setup errors propagate to the caller. Research text is untrusted input; callers
-must decide how to expose it and must not put secrets in queries or results.
-
-`agent_harness_evals.relayview_adapter.RelayViewAdapter` is an optional explicit
-bridge accepting a caller-supplied `Callable[[str], str | None]`. It maps text to
-success, `None` to unavailable, and exceptions or malformed responses to failed,
-without copying exception details. The caller must supply a legally obtained
-client, service access, authentication, request timeouts, redirect restrictions,
-and response extraction. This repository includes no RelayView SDK, unreleased
-tarball, service, private redirect, or credentials, and claims no compatibility
-with an unreleased wire protocol. No automatic loading or endpoint discovery
-occurs. The fixture and bridge exercise the public boundary without those assets.
+The owner-written material is MIT licensed, Copyright (c) 2026 Kyle Merritt.
+See [LICENSE](LICENSE). [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+covers the upstream patch and the referenced repositories, which MIT doesn't
+license.

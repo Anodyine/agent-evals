@@ -6,3 +6,4 @@ config.toml
 .ahe-results/
 .ahe-workspaces/
 candidate.patch
+logs/
